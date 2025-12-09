@@ -1,140 +1,225 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework import status
-from .models import FileInfo, ClassificationOption
-from model.api.classifier.slm_api import file_classification_slm
+from django.http import JsonResponse
+from django.views import View
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
+from django.core.files.storage import FileSystemStorage
+from django.conf import settings
 import os
 
-class FileUploadView(APIView):
-    parser_classes = (MultiPartParser, FormParser)
+from model.api.document_parser_api import parse_document
+from model.api.cluster_api import clustering , save_cluster_decisions
+from .models import Document, DocumentClassification, RequiredFieldConfig, ClassificationOption
+from django.http import FileResponse, Http404
+from django.views.decorators.http import require_http_methods
+from django.db.models import Q
+@method_decorator(csrf_exempt, name='dispatch')
+class FileUploadView(View):
+    def post(self, request):
+        user_id = 1  # Hardcoded user ID
+        user_folder = os.path.join(settings.BASE_DIR, 'user_files', f'user_{user_id}')
+        os.makedirs(user_folder, exist_ok=True)
 
-    def post(self, request, *args, **kwargs):
         files = request.FILES.getlist('files')
-        user_id = 1  # Placeholder for user ID
         
         if not files:
-            return Response({"error": "No files provided."}, status=status.HTTP_400_BAD_REQUEST)
+            return JsonResponse({"error": "No files uploaded."}, status=400)
 
-        # Get classification options for user or fallback
-        options_qs = ClassificationOption.objects.filter(user_id=user_id)
-        print(options_qs)
-        if options_qs.exists():
-            options = list(options_qs.values_list('name', flat=True))
-            if len(options) < 3:
-                options.extend(['Driver License', 'Passport', 'Invoice', 'Contract'])
-        else:
-            options = ['Driver License', 'Passport', 'Invoice', 'Contract']
-
-        saved_files = []
+        uploaded_documents = []
+        extracted_feilds = []
+        file_paths = []
         for file in files:
-            user_folder = os.path.join('user_files', f'user_{user_id}')
-            os.makedirs(user_folder, exist_ok=True)
             file_path = os.path.join(user_folder, file.name)
-
             with open(file_path, 'wb+') as destination:
                 for chunk in file.chunks():
                     destination.write(chunk)
 
-            # Get AI classification suggestion (don't save to DB yet)
-            suggested_classification = file_classification_slm(file_path, options)
-            print(f"Suggested classification for {file.name}: {suggested_classification}")
-            # Save file info without classification (user will confirm later)
-            file_info = FileInfo(
-                user_id=user_id,
-                file_name=file.name,
-                file_path=file_path,
-                classification=None  # Will be set when user confirms
-            )
-            file_info.save()
+            parsed_data = parse_document(file_path)
+            extracted_text = parsed_data.get('extracted_text', {})
+            identifier = parsed_data.get('identifier', '')
+            feild_names = parsed_data.get('field_names', [])
+            
+            existing_documents = Document.objects.filter(user_id_id=user_id, field_names=feild_names)
 
-            saved_files.append({
-                "id": file_info.id,
-                "file_name": file.name,
-                "file_path": file_path,
-                "suggested_classification": suggested_classification,
-                "classification": suggested_classification  # Show suggested for user confirmation
+            duplicate = False
+            for existing_doc in existing_documents:
+                existing_extracted_text = existing_doc.extracted_text
+                if isinstance(existing_extracted_text, dict) and identifier in existing_extracted_text:
+                    if existing_extracted_text[identifier] == extracted_text.get(identifier):
+                        duplicate = True
+                        break
+        
+            if duplicate:
+                uploaded_documents.append({
+                    "title": file.name,
+                    "status": "failed",
+                    "error": "duplicate",
+                    "message": "Duplicate document, this has already been uploaded",
+                })
+                continue
+            file_paths.append(file_path)
+            extracted_feilds.append(feild_names)
+            
+            document = Document.objects.create(
+                title=file.name,
+                user_id_id=user_id,
+                file_path=file_path,
+                raw_text=parsed_data.get('raw_text', ''),
+                extracted_text=parsed_data.get('extracted_text', {}),
+                field_names=parsed_data.get('field_names', []),
+                identifier=parsed_data.get('identifier', '')
+            )
+
+            classification = None
+            try:
+                doc_class = DocumentClassification.objects.filter(document_id=document).select_related('classification_option_id').order_by('-timestamp').first()
+                if doc_class:
+                    classification = doc_class.classification_option_id.name
+            except Exception:
+                classification = None
+
+            uploaded_documents.append({
+                "id": document.id,
+                "title": document.title,
+                "file_path": document.file_path,
+                "timestamp": document.Timestamp.isoformat() if getattr(document, 'Timestamp', None) else None,
+                "classification": classification,
+                "status": "success",
             })
 
-        return Response({"uploaded_files": saved_files, "options_used": options}, status=status.HTTP_201_CREATED)
+        ask_human_raw = clustering(file_paths, extracted_feilds, user_id)
+        # Normalize ask_human_about_these to a list for frontend mapping
+        if isinstance(ask_human_raw, (list, tuple)):
+            ask_human_about_these = list(ask_human_raw)
+        elif isinstance(ask_human_raw, dict):
+            ask_human_about_these = list(ask_human_raw.values())
+        elif ask_human_raw:
+            ask_human_about_these = [ask_human_raw]
+        else:
+            ask_human_about_these = []
 
+        return JsonResponse({
+            "uploaded_documents": uploaded_documents,
+            "ask_human_about_these": ask_human_about_these
+        }, status=201)
 
-class FileListView(APIView):
-    def get(self, request, *args, **kwargs):
-        user_id = 1
-        q = request.query_params.get('q')
-        cls = request.query_params.get('classification')
-        files_qs = FileInfo.objects.filter(user_id=user_id)
-        if q:
-            files_qs = files_qs.filter(file_name__icontains=q)
-        if cls:
-            files_qs = files_qs.filter(classification__icontains=cls)
-        files = files_qs.order_by('-uploaded_at')
-        data = [
-            {
-                "id": f.id,
-                "file_name": f.file_name,
-                "classification": f.classification,
-                "uploaded_at": f.uploaded_at,
-            }
-            for f in files
-        ]
-        return Response({"files": data})
+class DocumentListView(View):
+    def get(self, request):
+        results = []
+        qs = Document.objects.all().select_related('user_id')
+        for doc in qs:
+            classification = None
+            try:
+                doc_class = DocumentClassification.objects.filter(document_id=doc).select_related('classification_option_id').order_by('-timestamp').first()
+                if doc_class:
+                    classification = doc_class.classification_option_id.name
+            except Exception:
+                classification = None
 
-    def patch(self, request, *args, **kwargs):
-        # Update classification for a file (user confirmation)
-        file_id = request.data.get('id')
-        new_classification = request.data.get('classification')
-        user_id = 1  # Placeholder for user ID
-        
-        if not file_id or not new_classification:
-            return Response({"error": "id and classification are required"}, status=status.HTTP_400_BAD_REQUEST)
+            results.append({
+                "id": doc.id,
+                "title": doc.title,
+                "timestamp": doc.Timestamp.isoformat() if getattr(doc, 'Timestamp', None) else None,
+                "download_url": f"/download/{doc.id}/",
+                "classification": classification,
+            })
+        return JsonResponse({"documents": results})
+
+def download_document(request, doc_id: int):
+    try:
+        doc = Document.objects.get(pk=doc_id)
+    except Document.DoesNotExist:
+        raise Http404("Document not found")
+
+    file_path = doc.file_path
+    if not os.path.exists(file_path):
+        raise Http404("File not found")
+    return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=os.path.basename(file_path))
+
+@method_decorator(csrf_exempt, name='dispatch')
+class RequiredFieldConfigView(View):
+    def get(self, request):
+        items = []
+        for cfg in RequiredFieldConfig.objects.select_related('classification_option').all():
+            items.append({
+                "id": cfg.id,
+                "required_fields": cfg.required_fields or [],
+                "classification": cfg.classification_option.name,
+            })
+        return JsonResponse({"items": items})
+
+    def post(self, request):
+        # Expect JSON: { required_fields: ["field1", "field2"], classification: "SomeClass" }
+        import json
         try:
-            file_obj = FileInfo.objects.get(id=file_id, user_id=user_id)
-        except FileInfo.DoesNotExist:
-            return Response({"error": "File not found"}, status=status.HTTP_404_NOT_FOUND)
-        
-        # Save the user-confirmed classification
-        file_obj.classification = new_classification
-        file_obj.save()
-        
-        # Add this classification to the user's options (if not already there)
-        if new_classification and new_classification.lower() != "none":
-            ClassificationOption.objects.get_or_create(
-                user_id=user_id,
-                name=new_classification
-            )
-        
-        return Response({"message": "Classification updated", "id": file_obj.id, "classification": file_obj.classification})
-
-    def delete(self, request, *args, **kwargs):
-        # Delete a file record (and remove file from disk if present)
-        file_id = request.data.get('id') or request.query_params.get('id')
-        if not file_id:
-            return Response({"error": "id is required"}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            file_obj = FileInfo.objects.get(id=file_id, user_id=1)
-        except FileInfo.DoesNotExist:
-            return Response({"error": "File not found"}, status=status.HTTP_404_NOT_FOUND)
-        # Try to remove the underlying file
-        try:
-            if file_obj.file_path and os.path.exists(file_obj.file_path):
-                os.remove(file_obj.file_path)
+            data = json.loads(request.body.decode('utf-8'))
         except Exception:
-            # Ignore file system errors, still delete DB row
-            pass
-        file_obj.delete()
-        return Response({"message": "File deleted", "id": int(file_id)})
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+        fields = data.get("required_fields")
+        classification_name = data.get("classification")
+        if not isinstance(fields, list) or not classification_name:
+            return JsonResponse({"error": "required_fields (list) and classification (string) are required"}, status=400)
+
+        # Find or create ClassificationOption by name
+        cls_opt, _ = ClassificationOption.objects.get_or_create(name=classification_name)
+        cfg = RequiredFieldConfig.objects.create(required_fields=fields, classification_option=cls_opt)
+        return JsonResponse({
+            "id": cfg.id,
+            "required_fields": cfg.required_fields,
+            "classification": cls_opt.name,
+            "status": "created"
+        }, status=201)
 
 
-class ClassificationOptionsView(APIView):
-    def get(self, request, *args, **kwargs):
-        user_id = 1
-        qs = ClassificationOption.objects.filter(user_id=user_id)
-        if not qs.exists():
-            defaults = ['Driver License', 'Passport', 'Invoice', 'Contract']
-            for name in defaults:
-                ClassificationOption.objects.get_or_create(user_id=user_id, name=name)
-            qs = ClassificationOption.objects.filter(user_id=user_id)
-        options = list(qs.values_list('name', flat=True))
-        return Response({"options": options})
+@method_decorator(csrf_exempt, name='dispatch')
+class ClassificationSuggestionView(View):
+    def get(self, request):
+        q = request.GET.get('q', '').strip()
+        qs = ClassificationOption.objects.all()
+        if q:
+            qs = qs.filter(Q(name__icontains=q))
+        suggestions = list(qs.order_by('name').values('id', 'name')[:10])
+        return JsonResponse({"suggestions": suggestions})
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class SaveClusterDecisionsView(View):
+    def post(self, request):
+        import json
+        try:
+            data = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+        decisions = data.get('decisions')
+        user_id = data.get('user_id') or 1
+        if not isinstance(decisions, dict):
+            return JsonResponse({"error": "decisions must be an object mapping filepath to classification id or name"}, status=400)
+
+        # Build cleaned map of filepath -> classification_option_id, creating options by name if needed
+        cleaned = {}
+        for path, value in decisions.items():
+            # Accept integer/string ids, or string labels, or objects {label: "Name"}
+            if isinstance(value, dict) and 'label' in value and value['label']:
+                name = str(value['label']).strip()
+                cls_opt, _ = ClassificationOption.objects.get_or_create(name=name)
+                cleaned[path] = cls_opt.id
+                continue
+            # string label
+            if isinstance(value, str) and not value.isdigit():
+                name = value.strip()
+                if not name:
+                    return JsonResponse({"error": f"Empty classification name for {path}"}, status=400)
+                cls_opt, _ = ClassificationOption.objects.get_or_create(name=name)
+                cleaned[path] = cls_opt.id
+                continue
+            # id (int or numeric string)
+            try:
+                cleaned[path] = int(value)
+            except Exception:
+                return JsonResponse({"error": f"Invalid classification value for {path}"}, status=400)
+
+        save_cluster_decisions(cluster_decisions=cleaned, user_id=user_id)
+        return JsonResponse({"status": "received", "count": len(cleaned)})
+
+

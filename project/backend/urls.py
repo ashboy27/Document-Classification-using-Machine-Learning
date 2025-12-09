@@ -16,11 +16,16 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from .views import FileUploadView, FileListView, ClassificationOptionsView
+from .views import FileUploadView
+from .views import DocumentListView, download_document, RequiredFieldConfigView, ClassificationSuggestionView, SaveClusterDecisionsView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('upload/', FileUploadView.as_view(), name='file-upload'),
-    path('files/', FileListView.as_view(), name='file-list'),
-    path('classification-options/', ClassificationOptionsView.as_view(), name='classification-options'),
+    path('documents/', DocumentListView.as_view(), name='documents-list'),
+    path('download/<int:doc_id>/', download_document, name='document-download'),
+    path('required-fields/', RequiredFieldConfigView.as_view(), name='required-fields'),
+    path('classification-suggestions/', ClassificationSuggestionView.as_view(), name='classification-suggestions'),
+    path('save-cluster-decisions/', SaveClusterDecisionsView.as_view(), name='save-cluster-decisions'),
+    # path('files/', FileListView.as_view(), name='file-list'),
 ]

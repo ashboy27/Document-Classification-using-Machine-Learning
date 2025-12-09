@@ -15,6 +15,7 @@ LOG_FILE = r"testing\logs.txt"
 
 def get_options():
     return ["CNIC", "Driver's License", "Passport"]
+
 def log_results(log_message):
     with open(LOG_FILE, "a") as log_file:
         log_file.write(log_message + "\n")

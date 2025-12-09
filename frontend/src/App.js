@@ -1,67 +1,39 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import './App.css';
-import FileUpload from './FileUpload';
-import MyFiles from './components/MyFiles';
-import Navbar from './components/Navbar';
-import Sidebar from './components/Sidebar';
+import UploadPage from './pages/UploadPage';
+import DocumentsPage from './pages/DocumentsPage';
+import RequiredFieldsPage from './pages/RequiredFieldsPage';
+import AskHumanPage from './pages/AskHumanPage';
+import { createRequire } from 'module';
+
+var require = createRequire(import.meta.url);
+var module = { exports: {} };
 
 function App() {
-  const [activePage, setActivePage] = useState('Upload');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-    const [toast, setToast] = useState(null); // { message: string } | null
-
-  const toggleSidebar = () => setSidebarOpen((s) => !s);
-
-    const showToast = (message) => {
-      setToast({ message });
-      setTimeout(() => setToast(null), 1600);
-    };
-
-    const handleSavedAndNavigate = (count) => {
-      showToast(`${count} file${count === 1 ? '' : 's'} saved`);
-      setActivePage('My Files');
-    };
-
   return (
-    <div className={`app ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
-      <Navbar onMenuClick={toggleSidebar} />
-        {toast && (
-          <div className="toast">{toast.message}</div>
-        )}
-      <Sidebar
-        open={sidebarOpen}
-        active={activePage}
-        onSelect={setActivePage}
-      />
-
-      <main className="content">
-        {activePage === 'Dashboard' && (
-          <section>
-            <h2>Dashboard</h2>
-            <p>Quick overview of your recent activity.</p>
-          </section>
-        )}
-
-        {activePage === 'Upload' && (
-          <section>
-            <h2>Upload Documents</h2>
-            <p>Select one or more files to upload.</p>
-              <FileUpload onSaved={handleSavedAndNavigate} />
-          </section>
-        )}
-
-        {activePage === 'My Files' && (
-          <MyFiles />
-        )}
-
-        {activePage === 'Settings' && (
-          <section>
-            <h2>Settings</h2>
-            <p>Coming soon: customize your preferences.</p>
-          </section>
-        )}
-      </main>
-    </div>
+    <BrowserRouter>
+      <div className="app-shell">
+        <aside className="sidebar">
+          <h2>Doc Classifier</h2>
+          <NavLink to="/upload" className={({isActive}) => isActive ? 'active' : ''}>Upload</NavLink>
+          <NavLink to="/documents" className={({isActive}) => isActive ? 'active' : ''}>All Documents</NavLink>
+          <NavLink to="/required-fields" className={({isActive}) => isActive ? 'active' : ''}>Required Fields</NavLink>
+          {null}
+        </aside>
+        <main className="content">
+          <div className="card">
+            <Routes>
+              <Route path="/" element={<UploadPage />} />
+              <Route path="/upload" element={<UploadPage />} />
+              <Route path="/documents" element={<DocumentsPage />} />
+              <Route path="/required-fields" element={<RequiredFieldsPage />} />
+              <Route path="/ask-human" element={<AskHumanPage />} />
+            </Routes>
+          </div>
+        </main>
+      </div>
+    </BrowserRouter>
   );
 }
 

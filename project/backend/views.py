@@ -99,7 +99,10 @@ class FileUploadView(View):
 
         return JsonResponse({
             "uploaded_documents": uploaded_documents,
-            "ask_human_about_these": ask_human_about_these
+            "ask_human_about_these": ask_human_about_these,
+            "file_paths": file_paths,
+            "extracted_feilds": extracted_feilds,
+            "user_id": user_id,
         }, status=201)
 
 class DocumentListView(View):
@@ -219,7 +222,12 @@ class SaveClusterDecisionsView(View):
             except Exception:
                 return JsonResponse({"error": f"Invalid classification value for {path}"}, status=400)
 
-        save_cluster_decisions(cluster_decisions=cleaned, user_id=user_id)
+        # Expect file_paths and extracted_feilds in the POST body
+        file_paths = data.get('file_paths')
+        extracted_feilds = data.get('extracted_feilds')
+        if not isinstance(file_paths, list) or not isinstance(extracted_feilds, list):
+            return JsonResponse({"error": "file_paths and extracted_feilds must be lists from FileUploadView"}, status=400)
+        save_cluster_decisions(file_paths=file_paths, extracted_feilds=extracted_feilds, cluster_decisions=cleaned, user_id=user_id)
         return JsonResponse({"status": "received", "count": len(cleaned)})
 
 

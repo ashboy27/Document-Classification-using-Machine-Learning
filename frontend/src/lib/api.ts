@@ -1,0 +1,144 @@
+const API_BASE = "http://127.0.0.1:8000";
+
+function getAuthHeaders(): HeadersInit {
+  const creds = localStorage.getItem("auth_credentials");
+  if (!creds) return {};
+  return { Authorization: `Basic ${creds}` };
+}
+
+export function setAuthCredentials(username: string, password: string) {
+  const encoded = btoa(`${username}:${password}`);
+  localStorage.setItem("auth_credentials", encoded);
+  localStorage.setItem("auth_username", username);
+}
+
+export function clearAuth() {
+  localStorage.removeItem("auth_credentials");
+  localStorage.removeItem("auth_username");
+}
+
+export function isAuthenticated(): boolean {
+  return !!localStorage.getItem("auth_credentials");
+}
+
+export function getUsername(): string {
+  return localStorage.getItem("auth_username") || "";
+}
+
+async function request(path: string, options: RequestInit = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      ...getAuthHeaders(),
+      ...options.headers,
+    },
+  });
+  if (res.status === 401) {
+    clearAuth();
+    window.location.href = "/login";
+    throw new Error("Unauthorized");
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || res.statusText);
+  }
+  return res.json();
+}
+
+// Auth
+export async function registerUser(data: { username: string; email: string; password: string }) {
+  return fetch(`${API_BASE}/api/users/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  }).then(async (res) => {
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  });
+}
+
+export async function testLogin(username: string, password: string) {
+  const encoded = btoa(`${username}:${password}`);
+  const res = await fetch(`${API_BASE}/api/documents/`, {
+    headers: { Authorization: `Basic ${encoded}` },
+  });
+  if (!res.ok) throw new Error("Invalid credentials");
+  return true;
+}
+
+// Documents
+export async function uploadDocuments(files: File[]) {
+  const formData = new FormData();
+  files.forEach((f) => formData.append("files", f));
+  return request("/api/documents/upload/", { method: "POST", body: formData });
+}
+
+export async function getDocuments() {
+  return request("/api/documents/");
+}
+
+export async function saveClassifications(data: any) {
+  return request("/api/documents/save-classifications/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+// Classifications
+export async function getClassificationOptions() {
+  return request("/api/classification-options/");
+}
+
+export async function createClassificationOption(data: { name: string; description?: string }) {
+  return request("/api/classification-options/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getDocumentClassifications() {
+  return request("/api/document-classifications/");
+}
+
+// Required Fields
+export async function getRequiredFieldConfigs() {
+  return request("/api/required-field-configs/");
+}
+
+export async function createRequiredFieldConfig(data: any) {
+  return request("/api/required-field-configs/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateRequiredFieldConfig(id: number, data: any) {
+  return request(`/api/required-field-configs/${id}/`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteRequiredFieldConfig(id: number) {
+  return request(`/api/required-field-configs/${id}/`, { method: "DELETE" });
+}
+
+// Search
+export async function searchByText(text: string) {
+  return request(`/api/search/by-text/?text=${encodeURIComponent(text)}`);
+}
+
+export async function searchByFace(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request("/api/search/by-face/", { method: "POST", body: formData });
+}
+
+export function getFileUrl(filePath: string): string {
+  if (filePath.startsWith("http")) return filePath;
+  return `${API_BASE}/media/${filePath}`;
+}

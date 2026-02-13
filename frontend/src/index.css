@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Government Document Classification System - Navy/Slate Theme */
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 220 40% 13%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 40% 13%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 40% 13%;
+
+    --primary: 220 60% 25%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 213 25% 93%;
+    --secondary-foreground: 220 40% 13%;
+
+    --muted: 214 20% 94%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 213 30% 89%;
+    --accent-foreground: 220 40% 13%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214 25% 88%;
+    --input: 214 25% 88%;
+    --ring: 220 60% 25%;
+
+    --radius: 0.375rem;
+
+    --sidebar-background: 220 45% 18%;
+    --sidebar-foreground: 210 30% 90%;
+    --sidebar-primary: 210 40% 98%;
+    --sidebar-primary-foreground: 220 45% 18%;
+    --sidebar-accent: 220 40% 24%;
+    --sidebar-accent-foreground: 210 30% 90%;
+    --sidebar-border: 220 35% 25%;
+    --sidebar-ring: 213 94% 68%;
+
+    --success: 142 72% 29%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
+  }
+
+  .dark {
+    --background: 220 30% 8%;
+    --foreground: 210 30% 90%;
+
+    --card: 220 30% 12%;
+    --card-foreground: 210 30% 90%;
+
+    --popover: 220 30% 12%;
+    --popover-foreground: 210 30% 90%;
+
+    --primary: 213 94% 68%;
+    --primary-foreground: 220 45% 10%;
+
+    --secondary: 220 25% 18%;
+    --secondary-foreground: 210 30% 90%;
+
+    --muted: 220 25% 18%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 220 25% 22%;
+    --accent-foreground: 210 30% 90%;
+
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 25% 20%;
+    --input: 220 25% 20%;
+    --ring: 213 94% 68%;
+
+    --sidebar-background: 220 35% 10%;
+    --sidebar-foreground: 210 30% 85%;
+    --sidebar-primary: 213 94% 68%;
+    --sidebar-primary-foreground: 220 45% 10%;
+    --sidebar-accent: 220 30% 16%;
+    --sidebar-accent-foreground: 210 30% 85%;
+    --sidebar-border: 220 25% 16%;
+    --sidebar-ring: 213 94% 68%;
+
+    --success: 142 72% 40%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 55%;
+    --warning-foreground: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  }
+}

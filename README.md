@@ -42,7 +42,22 @@ DB_USER=your_db_user
 DB_PASSWORD=your_db_password
 DB_HOST=localhost
 DB_PORT=5432
+
+# Google Gemini API for LLM Classification
+GEMINI_API_KEY=your_gemini_api_key_here
+
+# Optional: OCR GPU acceleration (default: false)
+OCR_USE_GPU=false
+
+# Optional: LLM temperature (default: 0.1, range: 0.0-2.0)
+LLM_TEMPERATURE=0.1
 ```
+
+**Get a Gemini API Key:**
+1. Visit [Google AI Studio](https://makersuite.google.com/app/apikey)
+2. Sign in with your Google account
+3. Click "Create API Key"
+4. Copy and paste the key into your `.env` file
 
 Create migrations and apply them:
 

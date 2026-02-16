@@ -4,5 +4,14 @@ drf-yasg>=1.21,<2.0
 django-cors-headers>=4.4,<5.0
 python-dotenv>=1.0,<2.0
 psycopg2-binary>=2.9,<3.0
-pgvector>=0.3,<1.0
-Pillow>=10.0,<11.0
+
+# OCR and Image Processing
+paddleocr==2.7.3
+paddlepaddle==2.6.2  # CPU version (use paddlepaddle-gpu for GPU support)
+Pillow>=10.4.0
+numpy==1.26.4
+scikit-learn==1.5.2
+numpy==1.26.4
+
+# LLM and AI Classification
+google-generativeai>=0.8.3

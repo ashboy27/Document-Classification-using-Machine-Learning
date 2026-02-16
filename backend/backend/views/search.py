@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+from django.core.files.storage import default_storage
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -8,7 +11,7 @@ from drf_yasg.utils import swagger_auto_schema
 
 from ..agent.api.search_by_face_api import search_by_face
 from ..agent.api.search_by_text_api import search_by_text
-from ..models import ClassificationOption, Document, DocumentClassification
+from ..models import ClassificationOption, Document, DocumentClassification, FaceEmbedding
 from ..serializers.search import SearchByFaceSerializer, SearchByTextSerializer
 
 
@@ -85,7 +88,9 @@ class SearchViewSet(viewsets.ViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         uploaded_file = serializer.validated_data.get("file")
-        file_path = uploaded_file.name
+        temp_name = f"faces/queries/{uuid4().hex}_{uploaded_file.name}"
+        temp_path = default_storage.save(temp_name, uploaded_file)
+        file_path = default_storage.path(temp_path)
         
         document_classifications = DocumentClassification.objects.filter(
             user_id=request.user
@@ -94,6 +99,15 @@ class SearchViewSet(viewsets.ViewSet):
             user_id=request.user
         )
         
-        results = search_by_face(file_path, Document, document_classifications, classification_options)
+        try:
+            results = search_by_face(
+                file_path,
+                Document,
+                document_classifications,
+                classification_options,
+                FaceEmbedding,
+            )
+        finally:
+            default_storage.delete(temp_path)
         
         return Response(results, status=status.HTTP_200_OK)

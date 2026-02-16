@@ -1,5 +1,7 @@
 from django.contrib.auth.models import AbstractUser
+from django.conf import settings
 from django.db import models
+from pgvector.django import VectorField
 
 
 class User(AbstractUser):
@@ -45,4 +47,18 @@ class RequiredFieldConfig(models.Model):
 
     def __str__(self):
         return f"RequiredFields -> {self.classification_option.name}"
+
+
+class FaceEmbedding(models.Model):
+    document = models.ForeignKey(Document, on_delete=models.CASCADE)
+    face_image = models.ImageField(upload_to="faces/", blank=True, null=True)
+    embedding = VectorField(
+        dimensions=getattr(settings, "FACE_EMBEDDING_DIM", 512),
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"FaceEmbedding -> {self.document_id}"
     

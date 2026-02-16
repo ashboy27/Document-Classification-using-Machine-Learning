@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "drf_yasg",
+    "pgvector.django",
     "backend",
 ]
 
@@ -89,6 +90,8 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+FACE_EMBEDDING_DIM = int(os.environ.get("FACE_EMBEDDING_DIM", "512"))
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",

@@ -59,25 +59,25 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Local PostgreSQL configuration (commented out)
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("DB_NAME", ""),
-        "USER": os.environ.get("DB_USER", ""),
-        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
-        "HOST": os.environ.get("DB_HOST", ""),
-        "PORT": os.environ.get("DB_PORT", ""),
-    }
-}
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.postgresql",
+#         "NAME": os.environ.get("DB_NAME", ""),
+#         "USER": os.environ.get("DB_USER", ""),
+#         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+#         "HOST": os.environ.get("DB_HOST", ""),
+#         "PORT": os.environ.get("DB_PORT", ""),
+#     }
+# }
 
 # Supabase PostgreSQL configuration
-# DATABASES = {
-#     "default": dj_database_url.parse(
-#         os.environ["DATABASE_URL"],
-#         conn_max_age=600,
-#         ssl_require=True,
-#     )
-# }
+DATABASES = {
+    "default": dj_database_url.parse(
+        os.environ["DATABASE_URL"],
+        conn_max_age=600,
+        ssl_require=True,
+    )
+}
 
 AUTH_USER_MODEL = "backend.User"
 

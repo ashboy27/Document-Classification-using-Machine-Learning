@@ -7,7 +7,7 @@ psycopg2-binary>=2.9,<3.0
 
 # OCR and Image Processing
 paddleocr==2.7.3
-paddlepaddle==2.6.1  # CPU version (use paddlepaddle-gpu for GPU support)
+paddlepaddle>=2.6.1  # CPU version (use paddlepaddle-gpu for GPU support)
 Pillow>=10.4.0
 numpy==1.26.4
 scikit-learn==1.5.2

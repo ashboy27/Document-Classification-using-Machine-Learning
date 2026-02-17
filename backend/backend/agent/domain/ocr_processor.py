@@ -3,7 +3,6 @@ OCR Processing Module
 Handles text extraction from images using PaddleOCR.
 """
 import os
-from pathlib import Path
 from typing import Dict, Any
 
 # Disable oneDNN to avoid compatibility issues on Windows
@@ -37,29 +36,24 @@ class OCRProcessor:
         # Only initialize once (singleton pattern)
         if OCRProcessor._initialized:
             return
-            
-        print("Initializing PaddleOCR...")
-        
-        # Build kwargs for PaddleOCR, only including supported parameters
-        ocr_kwargs = {}
         
         # Try to initialize with minimal parameters for compatibility
         try:
             # Try with use_angle_cls and lang
             self.ocr = PaddleOCR(
                 use_angle_cls=use_angle_cls,
-                lang=lang
+                lang=lang,
+                show_log=False
             )
-        except TypeError as e:
+        except TypeError:
             # If that fails, try with just lang
             try:
-                self.ocr = PaddleOCR(lang=lang)
+                self.ocr = PaddleOCR(lang=lang, show_log=False)
             except TypeError:
                 # If that fails too, try with no parameters
-                self.ocr = PaddleOCR()
+                self.ocr = PaddleOCR(show_log=False)
         
         OCRProcessor._initialized = True
-        print("PaddleOCR initialized successfully")
     
     def extract_text_from_image(self, image_path: str) -> str:
         """
@@ -74,15 +68,6 @@ class OCRProcessor:
         try:
             # PaddleOCR can work directly with image paths
             result = self.ocr.ocr(image_path)
-            
-            # Debug: Print result structure
-            print(f"OCR Result type: {type(result)}")
-            if result:
-                print(f"OCR Result length: {len(result) if hasattr(result, '__len__') else 'N/A'}")
-                if isinstance(result, list) and len(result) > 0:
-                    print(f"OCR Result[0] type: {type(result[0])}")
-                    if result[0]:
-                        print(f"OCR Result[0] length: {len(result[0]) if hasattr(result[0], '__len__') else 'N/A'}")
             
             # Extract text from results
             # PaddleOCR returns different structures in different versions:
@@ -110,15 +95,9 @@ class OCRProcessor:
             # Join all lines with newline
             full_text = '\n'.join(extracted_lines)
             
-            print(f"Extracted text from {Path(image_path).name}: {len(full_text)} characters")
-            if len(full_text) > 0:
-                print(f"First 100 chars: {full_text[:100]}")
             return full_text.strip()
             
         except Exception as e:
-            print(f"Error extracting text from {image_path}: {str(e)}")
-            import traceback
-            traceback.print_exc()
             return ""
     
     def process_document(self, image_path: str) -> Dict[str, Any]:
@@ -131,7 +110,6 @@ class OCRProcessor:
         Returns:
             Dictionary containing the raw extracted text
         """
-        print(f"Processing document: {image_path}")
         extracted_text = self.extract_text_from_image(image_path)
         
         result = {

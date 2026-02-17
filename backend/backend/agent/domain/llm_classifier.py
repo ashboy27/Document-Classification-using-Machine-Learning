@@ -5,7 +5,7 @@ Handles document classification using Google Gemini API.
 import os
 import json
 from dotenv import load_dotenv
-from typing import Dict, Any, List
+from typing import Dict, Any
 import google.generativeai as genai
 
 
@@ -69,9 +69,9 @@ class LLMClassifier:
         """
         if not text or text.strip() == "":
             return {
-                "document_type": "empty_document",
-                "extracted_data": {},
-                "field_names_only": []
+                "extracted_text": {},
+                "field_names": [],
+                "identifier": ""
             }
         
         if not classification_prompt:
@@ -80,9 +80,9 @@ class LLMClassifier:
             Identify ALL field names/labels present in the document.
             
             Return the results in JSON format with these fields:
-            - document_type: (e.g., invoice, receipt, contract, letter, form, etc.)
-            - extracted_data: (dictionary of field_name: field_value pairs)
-            - field_names_only: (list of just the field names for clustering purposes)
+            - extracted_text: (dictionary of field_name: field_value pairs)
+            - field_names: (list of just the field names for clustering purposes)
+            - identifier: (name of a key field to identify the document, e.g., "ID Number")
             
             Document text:
             """
@@ -92,12 +92,11 @@ class LLMClassifier:
         try:
             response = self.model.generate_content(prompt)
             if not response.parts:
-                print(f"Warning: Empty response from LLM. -- {response.prompt_feedback}")
                 return {
                     "error": "Empty response from LLM",
-                    "document_type": "unknown",
-                    "extracted_data": {},
-                    "field_names_only": []
+                    "extracted_text": {},
+                    "field_names": [],
+                    "identifier": ""
                 }
             response_text = response.text.strip()
             
@@ -120,8 +119,10 @@ class LLMClassifier:
                 parsed_json = json.loads(json_str)
                 
                 # Ensure required fields exist
-                if "field_names_only" not in parsed_json:
-                    parsed_json["field_names_only"] = list(parsed_json.get("extracted_data", {}).keys())
+                if "field_names" not in parsed_json:
+                    parsed_json["field_names"] = list(parsed_json.get("extracted_text", {}).keys())
+                if "identifier" not in parsed_json:
+                    parsed_json["identifier"] = ""
                 
                 return parsed_json
             else:
@@ -129,7 +130,6 @@ class LLMClassifier:
                 
         except json.JSONDecodeError as e:
             # Try to salvage partial response
-            print(f"Warning: JSON parsing failed, attempting to salvage partial data...")
             try:
                 # If response was truncated, try to close it properly
                 json_start = response_text.find('{')
@@ -148,12 +148,18 @@ class LLMClassifier:
             return {
                 "error": "Failed to parse JSON response",
                 "raw_response": response_text[:500],  # Limit to first 500 chars
-                "details": str(e)
+                "details": str(e),
+                "extracted_text": {},
+                "field_names": [],
+                "identifier": ""
             }
         except Exception as e:
             return {
                 "error": "LLM classification failed",
-                "details": str(e)
+                "details": str(e),
+                "extracted_text": {},
+                "field_names": [],
+                "identifier": ""
             }
     
     def classify_document(self, document: Dict[str, Any], classification_prompt: str = None) -> Dict[str, Any]:
@@ -161,19 +167,16 @@ class LLMClassifier:
         Classify a single document that already has OCR text extracted.
         
         Args:
-            document: Dictionary with 'extracted_text' and other metadata
+            document: Dictionary with 'raw_text' and other metadata
             classification_prompt: Custom prompt for classification (optional)
             
         Returns:
-            Document dictionary with added 'classification' field
+            Document dictionary with classification fields merged directly
         """
-        extracted_text = document.get("extracted_text", "")
-        print(f"Classifying: {document.get('file_name', 'unknown')}")
-        print(f"[DEBUG] Text length: {len(extracted_text)} characters")
-        print(f"[DEBUG] Text preview: {extracted_text[:100]}...")
+        extracted_text = document.get("raw_text", "")
         
         classification = self.classify_text(extracted_text, classification_prompt)
         
-        # Add classification to document
-        document["classification"] = classification
+        # Merge classification fields directly into document (no wrapper)
+        document.update(classification)
         return document

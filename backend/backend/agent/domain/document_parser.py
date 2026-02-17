@@ -36,7 +36,6 @@ def get_parsed_document(file_path):
         return classified_result
         
     except Exception as e:
-        print(f"Error parsing document {file_path}: {str(e)}")
         # Return a minimal structure on error
         return {
             "raw_text": "",

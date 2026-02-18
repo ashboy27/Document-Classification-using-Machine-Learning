@@ -11,7 +11,7 @@ def search_documents_by_text(
     classification_options,
     TextEmbedding,
     top_k=10,
-    distance_threshold=0.55,
+    distance_threshold=1.0,
 ):
     """
     Semantic search: embed the user's query, then find the closest
@@ -53,6 +53,7 @@ def search_documents_by_text(
     document_ids = []
     visited = set()
     for chunk in chunk_qs:
+        print(chunk.distance, chunk.chunk_text[:50])  # Debug: print distance and chunk preview
         doc_id = chunk.document_id
         if doc_id not in visited:
             visited.add(doc_id)

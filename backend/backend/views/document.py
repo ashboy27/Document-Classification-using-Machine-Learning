@@ -115,7 +115,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
             full_path = saved_path
 
         parsed_content = parse_document(full_path)
-
+        print(f"Parsed content for {safe_name}: {parsed_content}")
         title = request.data.get("title") or safe_name
         document = Document.objects.create(
             title=title,

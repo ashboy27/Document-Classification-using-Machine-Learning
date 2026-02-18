@@ -8,6 +8,7 @@ from typing import Dict, Any
 # Disable oneDNN to avoid compatibility issues on Windows
 os.environ['FLAGS_use_mkldnn'] = '0'
 os.environ['PADDLEOCR_USE_ONNX'] = '0'
+os.environ['PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK'] = 'True'
 
 from paddleocr import PaddleOCR
 
@@ -42,16 +43,15 @@ class OCRProcessor:
             # Try with use_angle_cls and lang
             self.ocr = PaddleOCR(
                 use_angle_cls=use_angle_cls,
-                lang=lang,
-                show_log=False
+                lang=lang
             )
         except TypeError:
             # If that fails, try with just lang
             try:
-                self.ocr = PaddleOCR(lang=lang, show_log=False)
+                self.ocr = PaddleOCR(lang=lang)
             except TypeError:
                 # If that fails too, try with no parameters
-                self.ocr = PaddleOCR(show_log=False)
+                self.ocr = PaddleOCR()
         
         OCRProcessor._initialized = True
     

@@ -1,6 +1,7 @@
+from ast import List
 import os
 from pathlib import Path
-
+from voyageai import Client
 import dj_database_url
 from dotenv import load_dotenv
 
@@ -103,10 +104,12 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 FACE_EMBEDDING_DIM = int(os.environ.get("FACE_EMBEDDING_DIM", "512"))
+TEXT_EMBEDDING_DIM = int(os.environ.get("TEXT_EMBEDDING_DIM", "1024"))
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
     "http://127.0.0.1:8080",
+    "http://localhost:8081"
 ]
 
 REST_FRAMEWORK = {
@@ -115,3 +118,18 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
 }
+
+def get_voyage_embedding(text: str, model_name: str = "voyage-4-large") -> list[float]:
+    api_key = os.getenv("VOYAGE_API_KEY")
+    if not api_key:
+        raise ValueError("VOYAGE_API_KEY not found")
+    
+    client = Client(api_key=api_key)
+    result = client.embed(
+        texts=text,          
+        model=model_name,     
+        input_type="query",   
+        truncation=True,     
+        output_dtype="float"  
+    )
+    return result.embeddings[0]

@@ -1,3 +1,4 @@
+import uuid
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
 from django.db import models
@@ -61,4 +62,29 @@ class FaceEmbedding(models.Model):
 
     def __str__(self) -> str:
         return f"FaceEmbedding -> {self.document_id}"
-    
+
+
+class TextEmbedding(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False
+    )
+
+    document = models.ForeignKey(
+        "Document",
+        on_delete=models.CASCADE,
+        related_name="embeddings"
+    )
+
+    chunk_text = models.TextField()
+
+    embedding = VectorField(
+        dimensions=getattr(settings, "TEXT_EMBEDDING_DIM", 768)
+    )
+
+    class Meta:
+        db_table = "text_embedding"
+
+    def __str__(self):
+        return f"TextEmbedding {self.id} (Doc {self.document_id})"

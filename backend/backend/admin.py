@@ -6,6 +6,7 @@ from .models import (
     Document,
     DocumentClassification,
     RequiredFieldConfig,
+    TextEmbedding,
     User,
 )
 
@@ -41,3 +42,15 @@ class RequiredFieldConfigAdmin(admin.ModelAdmin):
     list_display = ("id", "user_id", "classification_option")
     search_fields = ("classification_option__name",)
     list_filter = ("user_id",)
+
+
+@admin.register(TextEmbedding)
+class TextEmbeddingAdmin(admin.ModelAdmin):
+    list_display = ("id", "document", "short_chunk")
+    search_fields = ("chunk_text",)
+
+    def short_chunk(self, obj):
+        """Takay admin ko pura chunk hi na dikh jaye"""
+        return obj.chunk_text[:50]
+    
+    short_chunk.short_description = "Chunk Preview"

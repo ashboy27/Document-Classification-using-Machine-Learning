@@ -11,7 +11,7 @@ from drf_yasg.utils import swagger_auto_schema
 
 from ..agent.api.search_by_face_api import search_by_face
 from ..agent.api.search_by_text_api import search_by_text
-from ..models import ClassificationOption, Document, DocumentClassification, FaceEmbedding
+from ..models import ClassificationOption, Document, DocumentClassification, FaceEmbedding, TextEmbedding
 from ..serializers.search import SearchByFaceSerializer, SearchByTextSerializer
 
 
@@ -56,7 +56,7 @@ class SearchViewSet(viewsets.ViewSet):
             user_id=request.user
         )
         
-        results = search_by_text(text, Document, document_classifications, classification_options)
+        results = search_by_text(text, Document, document_classifications, classification_options, TextEmbedding)
         
         return Response(results, status=status.HTTP_200_OK)
 

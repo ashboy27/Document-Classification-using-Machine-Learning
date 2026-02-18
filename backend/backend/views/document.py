@@ -21,6 +21,7 @@ from ..models import (
     DocumentClassification,
     FaceEmbedding,
     RequiredFieldConfig,
+    TextEmbedding,
 )
 from ..serializers import DocumentSerializer, DocumentUploadSerializer, ClassificationSaveSerializer
 from ..serializers.document import DocumentUploadSwaggerSerializer
@@ -126,8 +127,34 @@ class DocumentViewSet(viewsets.ModelViewSet):
             identifier=parsed_content.get("identifier"),
         )
         self._extract_and_store_faces(document, full_path)
+        self._extract_and_store_text_embeddings(document)
         return document
 
+
+    def _extract_and_store_text_embeddings(self, document):
+        """
+        Yahan har document ki emebdding store hojayege
+        """
+        from ..agent.domain.text_embedder import embed_document_text
+
+        raw_text = document.raw_text
+        if not raw_text or not raw_text.strip():
+            return
+
+        try:
+            chunks = embed_document_text(raw_text)
+        except Exception as e:
+            print(f"[TextEmbedding] Failed for document {document.id}: {e}")
+            return
+
+        for chunk_data in chunks:
+            TextEmbedding.objects.create(
+                document=document,
+                chunk_text=chunk_data["chunk_text"],
+                embedding=chunk_data["embedding"],
+            )
+
+            
     def _extract_and_store_faces(self, document, file_path):
         from deepface import DeepFace
         from ..model_cache import MODELS

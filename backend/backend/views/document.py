@@ -14,9 +14,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from ..agent.api.document_parser_api import parse_document
-from ..agent.api.clustering_api import cluster
+from ..agent.api.clustering_api import cluster_initial, cluster_subsequent
+from ..agent.domain.clustering import compute_cluster_center
 from ..models import (
     ClassificationOption,
+    ClusterCenter,
     Document,
     DocumentClassification,
     FaceEmbedding,
@@ -101,8 +103,12 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        result = self._classify_documents(request, created_documents)
-        return Response(result, status=status.HTTP_201_CREATED)
+        #document id return karo from first step takay next may usko use kren for classification
+        serializer = DocumentSerializer(created_documents, many=True, context={"request": request})
+        return Response(
+            {"documents": serializer.data},
+            status=status.HTTP_201_CREATED,
+        )
 
     def _create_document_from_file(self, request, uploaded_file):
         safe_name = os.path.basename(uploaded_file.name)
@@ -133,26 +139,45 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
     def _extract_and_store_text_embeddings(self, document):
         """
-        Yahan har document ki emebdding store hojayege
+        Har document ki 2 type ki embedding store karo, raw and extracted, baad may change karna hoga isko
         """
         from ..agent.domain.text_embedder import embed_document_text
+        import json
 
         raw_text = document.raw_text
-        if not raw_text or not raw_text.strip():
-            return
+        if raw_text and raw_text.strip():
+            try:
+                raw_chunks = embed_document_text(raw_text, embedding_type="raw")
+                for chunk_data in raw_chunks:
+                    TextEmbedding.objects.create(
+                        document=document,
+                        chunk_text=chunk_data["chunk_text"],
+                        embedding=chunk_data["embedding"],
+                        embedding_type="raw",
+                    )
+            except Exception as e:
+                print(f"[TextEmbedding-raw] Failed for document {document.id}: {e}")
 
-        try:
-            chunks = embed_document_text(raw_text)
-        except Exception as e:
-            print(f"[TextEmbedding] Failed for document {document.id}: {e}")
-            return
+      
+        extracted = document.extracted_text
+        if extracted:
+            if isinstance(extracted, (dict, list)):
+                extracted_str = json.dumps(extracted, ensure_ascii=False)
+            else:
+                extracted_str = str(extracted)
 
-        for chunk_data in chunks:
-            TextEmbedding.objects.create(
-                document=document,
-                chunk_text=chunk_data["chunk_text"],
-                embedding=chunk_data["embedding"],
-            )
+            if extracted_str.strip():
+                try:
+                    ext_chunks = embed_document_text(extracted_str, embedding_type="extracted")
+                    for chunk_data in ext_chunks:
+                        TextEmbedding.objects.create(
+                            document=document,
+                            chunk_text=chunk_data["chunk_text"],
+                            embedding=chunk_data["embedding"],
+                            embedding_type="extracted",
+                        )
+                except Exception as e:
+                    print(f"[TextEmbedding-extracted] Failed for document {document.id}: {e}")
 
             
     def _extract_and_store_faces(self, document, file_path):
@@ -282,32 +307,69 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
         return result
 
+    @swagger_auto_schema(
+        method="post",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["document_ids"],
+            properties={
+                "document_ids": openapi.Schema(
+                    type=openapi.TYPE_ARRAY,
+                    items=openapi.Schema(type=openapi.TYPE_INTEGER),
+                    description="List of document IDs returned from /upload/",
+                ),
+            },
+        ),
+    )
+    @action(detail=False, methods=["post"], url_path="classify", parser_classes=[JSONParser])
+    def classify(self, request):
+        """
+        Step 2: classify previously-uploaded documents.
+        Accepts {"document_ids": [1, 2, 3]} and runs duplicate
+        detection + clustering.
+        """
+        doc_ids = request.data.get("document_ids", [])
+        if not doc_ids:
+            return Response(
+                {"detail": "No document_ids provided."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        documents = list(
+            Document.objects.filter(id__in=doc_ids, user_id=request.user)
+        )
+        if not documents:
+            return Response(
+                {"detail": "No matching documents found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        result = self._classify_documents(request, documents)
+        return Response(result, status=status.HTTP_200_OK)
+
     def _cluster_documents(self, request, documents):
         """
-        Send non-duplicate documents to clustering.
-        Returns classification results grouped by Known/Unknown.
+        Route to the correct clustering strategy:
+        - First-time upload (no ClassificationOptions exist) → HDBSCAN
+        - Subsequent uploads → nearest-center assignment
         """
-        file_paths = [doc.file_path for doc in documents]
-
-        classification_options = ClassificationOption.objects.filter(
+        has_existing = ClassificationOption.objects.filter(
             user_id=request.user
-        )
-        document_classifications = DocumentClassification.objects.filter(
-            user_id=request.user
-        )
-        required_field_configs = RequiredFieldConfig.objects.filter(
-            user_id=request.user
-        )
+        ).exists()
 
-        clustering_result = cluster(
-            file_paths,
-            Document,
-            classification_options,
-            document_classifications,
-            required_field_configs,
-        )
-
-        return clustering_result
+        if not has_existing:
+            # First-time bulk upload → run HDBSCAN, return all as Unknown
+            return cluster_initial(documents, TextEmbedding, request)
+        else:
+            # Subsequent uploads → compare against stored cluster centers
+            return cluster_subsequent(
+                documents,
+                TextEmbedding,
+                ClusterCenter,
+                ClassificationOption,
+                request.user,
+                request,
+            )
     
     @swagger_auto_schema(
         method="post",
@@ -480,6 +542,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
             )
             new_classifications += 1
             
+            doc_ids_for_center = []
             files = classification_data.get("Files", [])
             for file_item in files:
                 document_id = file_item.get("id")
@@ -495,7 +558,45 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     classification_option_id=classification_option
                 )
                 unknown_count += 1
-        
+                doc_ids_for_center.append(document_id)
+
+            # --- store cluster center for this new classification ---
+            center = compute_cluster_center(doc_ids_for_center, TextEmbedding)
+            if center:
+                ClusterCenter.objects.update_or_create(
+                    classification_option=classification_option,
+                    defaults={
+                        "user_id": request.user,
+                        "center_embedding": center,
+                    },
+                )
+
+        # --- also store / update cluster centers for Known groups ---
+        # Recompute center from ALL documents in this classification
+        # (not just the ones in this request) so the center stays accurate
+        for classification_id, classification_data in known.items():
+            try:
+                classification_option = ClassificationOption.objects.get(
+                    id=int(classification_id), user_id=request.user
+                )
+            except ClassificationOption.DoesNotExist:
+                continue
+            all_doc_ids = list(
+                DocumentClassification.objects.filter(
+                    classification_option_id=classification_option,
+                    user_id=request.user,
+                ).values_list("document_id", flat=True)
+            )
+            center = compute_cluster_center(all_doc_ids, TextEmbedding)
+            if center:
+                ClusterCenter.objects.update_or_create(
+                    classification_option=classification_option,
+                    defaults={
+                        "user_id": request.user,
+                        "center_embedding": center,
+                    },
+                )
+
         return Response({
             "detail": "Classifications saved successfully",
             "known_links_created": known_count,

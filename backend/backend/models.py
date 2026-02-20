@@ -65,6 +65,11 @@ class FaceEmbedding(models.Model):
 
 
 class TextEmbedding(models.Model):
+    EMBEDDING_TYPE_CHOICES = [
+        ("raw", "Raw Text"),
+        ("extracted", "Extracted Text"),
+    ]
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -83,8 +88,33 @@ class TextEmbedding(models.Model):
         dimensions=getattr(settings, "TEXT_EMBEDDING_DIM", 768)
     )
 
+    embedding_type = models.CharField(
+        max_length=20,
+        choices=EMBEDDING_TYPE_CHOICES,
+        default="raw",
+    )
+
     class Meta:
         db_table = "text_embedding"
 
     def __str__(self):
-        return f"TextEmbedding {self.id} (Doc {self.document_id})"
+        return f"TextEmbedding({self.embedding_type}) {self.id} (Doc {self.document_id})"
+
+
+class ClusterCenter(models.Model):
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
+    classification_option = models.OneToOneField(
+        ClassificationOption,
+        on_delete=models.CASCADE,
+        related_name="cluster_center",
+    )
+    center_embedding = VectorField(
+        dimensions=getattr(settings, "TEXT_EMBEDDING_DIM", 768)
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "cluster_center"
+
+    def __str__(self):
+        return f"ClusterCenter for {self.classification_option.name}"

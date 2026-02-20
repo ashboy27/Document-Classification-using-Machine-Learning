@@ -39,18 +39,21 @@ def chunk_text(text: str, max_chars: int = _MAX_CHUNK_CHARS, overlap: int = _OVE
 
 
 
-def embed_document_text(raw_text: str) -> List[Dict[str, Any]]:
+def embed_document_text(raw_text: str, embedding_type: str = "raw") -> List[Dict[str, Any]]:
     """
-    Chunk the document's raw text and generate an embedding for each chunk.
+    Chunk the document's text and generate an embedding for each chunk.
+
+    Args:
+        raw_text: the text to embed
+        embedding_type: "raw" or "extracted" — stored alongside each result
 
     Returns a list of dicts:
         [
-            { "chunk_text": "...", "embedding": [...]},
+            { "chunk_text": "...", "embedding": [...], "embedding_type": "..."},
             ...
         ]
     """
 
-    #agar bohot bara doc hai tab kaam ayega
     chunks = chunk_text(raw_text)
     if not chunks:
         return []
@@ -62,9 +65,9 @@ def embed_document_text(raw_text: str) -> List[Dict[str, Any]]:
             results.append({
                 "chunk_text": chunk,
                 "embedding": embedding,
+                "embedding_type": embedding_type,
             })
         except Exception as e:
-        
             print(f"[TextEmbedder] Failed to embed chunk {idx}: {e}")
             continue
 

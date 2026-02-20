@@ -73,6 +73,14 @@ export async function uploadDocuments(files: File[]) {
   return request("/api/documents/upload/", { method: "POST", body: formData });
 }
 
+export async function classifyDocuments(documentIds: number[]) {
+  return request("/api/documents/classify/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ document_ids: documentIds }),
+  });
+}
+
 export async function getDocuments() {
   return request("/api/documents/");
 }

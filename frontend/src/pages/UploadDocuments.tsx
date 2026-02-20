@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-import { uploadDocuments, saveClassifications } from "@/lib/api";
+import { uploadDocuments, classifyDocuments, saveClassifications } from "@/lib/api";
 import { DocumentCard } from "@/components/DocumentCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Upload, Plus, Trash2, Save, GripVertical, AlertCircle, CheckCircle, HelpCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 interface DocFile {
@@ -32,10 +33,13 @@ interface ClassificationData {
 }
 
 export default function UploadDocuments() {
+  type UploadStage = "idle" | "extracting" | "classifying" | "done";
+
   const [files, setFiles] = useState<File[]>([]);
-  const [uploading, setUploading] = useState(false);
+  const [stage, setStage] = useState<UploadStage>("idle");
   const [data, setData] = useState<ClassificationData | null>(null);
   const [saving, setSaving] = useState(false);
+  const navigate = useNavigate();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) setFiles(Array.from(e.target.files));
@@ -43,15 +47,30 @@ export default function UploadDocuments() {
 
   const handleUpload = async () => {
     if (files.length === 0) return;
-    setUploading(true);
+
+    // --- Stage 1: Extract ---
+    setStage("extracting");
+    let docIds: number[] = [];
     try {
-      const result = await uploadDocuments(files);
-      setData(result);
-      toast.success("Documents uploaded and classified!");
+      const uploadResult = await uploadDocuments(files);
+      docIds = (uploadResult.documents || []).map((d: any) => d.id);
+      toast.success("Extraction complete!");
     } catch (err: any) {
-      toast.error("Upload failed: " + (err.message || ""));
-    } finally {
-      setUploading(false);
+      toast.error("Extraction failed: " + (err.message || ""));
+      setStage("idle");
+      return;
+    }
+
+    // --- Stage 2: Classify ---
+    setStage("classifying");
+    try {
+      const classifyResult = await classifyDocuments(docIds);
+      setData(classifyResult);
+      toast.success("Classification complete!");
+      setStage("done");
+    } catch (err: any) {
+      toast.error("Classification failed: " + (err.message || ""));
+      setStage("idle");
     }
   };
 
@@ -138,6 +157,11 @@ export default function UploadDocuments() {
     try {
       await saveClassifications(data);
       toast.success("Classifications saved!");
+      // Reset to the initial upload view and navigate there
+      setData(null);
+      setFiles([]);
+      setStage("idle");
+      navigate("/upload", { replace: true });
     } catch (err: any) {
       toast.error("Save failed: " + (err.message || ""));
     } finally {
@@ -145,7 +169,9 @@ export default function UploadDocuments() {
     }
   };
 
-  // Upload step
+  const isProcessing = stage === "extracting" || stage === "classifying";
+
+  // Upload / processing step
   if (!data) {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
@@ -153,26 +179,75 @@ export default function UploadDocuments() {
           <h2 className="text-xl font-bold">Upload Documents</h2>
           <p className="text-sm text-muted-foreground">Upload one or more documents for classification</p>
         </div>
-        <Card>
-          <CardContent className="pt-6">
-            <label className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-lg p-10 cursor-pointer hover:border-primary/50 transition-colors">
-              <Upload className="h-10 w-10 text-muted-foreground mb-3" />
-              <span className="text-sm font-medium">Click to select files or drag & drop</span>
-              <span className="text-xs text-muted-foreground mt-1">PDF, images, and other documents</span>
-              <input type="file" multiple className="hidden" onChange={handleFileChange} />
-            </label>
-            {files.length > 0 && (
-              <div className="mt-4 space-y-1">
-                {files.map((f, i) => (
-                  <p key={i} className="text-sm text-muted-foreground">📄 {f.name}</p>
-                ))}
+
+        {/* Processing overlay */}
+        {isProcessing && (
+          <Card className="border-primary/40">
+            <CardContent className="pt-6 flex flex-col items-center gap-4 py-10">
+              <div className="h-10 w-10 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+              <div className="text-center">
+                <p className="text-sm font-semibold">
+                  {stage === "extracting"
+                    ? "Extracting relevant data from documents..."
+                    : "Classifying documents..."}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {stage === "extracting"
+                    ? "Running OCR and LLM extraction on each file"
+                    : "Comparing documents and forming clusters"}
+                </p>
               </div>
-            )}
-            <Button className="w-full mt-4" onClick={handleUpload} disabled={files.length === 0 || uploading}>
-              {uploading ? "Uploading & Classifying..." : `Upload ${files.length} file(s)`}
-            </Button>
-          </CardContent>
-        </Card>
+              {/* Step indicators */}
+              <div className="flex items-center gap-3 mt-2">
+                <div className={`flex items-center gap-1.5 text-xs ${
+                  stage === "extracting" ? "text-primary font-medium" : "text-muted-foreground"
+                }`}>
+                  {stage === "classifying" ? (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <div className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                  )}
+                  Extracting
+                </div>
+                <div className="h-px w-6 bg-border" />
+                <div className={`flex items-center gap-1.5 text-xs ${
+                  stage === "classifying" ? "text-primary font-medium" : "text-muted-foreground"
+                }`}>
+                  {stage === "classifying" ? (
+                    <div className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                  ) : (
+                    <div className="h-4 w-4 rounded-full border-2 border-border" />
+                  )}
+                  Classifying
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* File picker (hidden while processing) */}
+        {!isProcessing && (
+          <Card>
+            <CardContent className="pt-6">
+              <label className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-lg p-10 cursor-pointer hover:border-primary/50 transition-colors">
+                <Upload className="h-10 w-10 text-muted-foreground mb-3" />
+                <span className="text-sm font-medium">Click to select files or drag & drop</span>
+                <span className="text-xs text-muted-foreground mt-1">PDF, images, and other documents</span>
+                <input type="file" multiple className="hidden" onChange={handleFileChange} />
+              </label>
+              {files.length > 0 && (
+                <div className="mt-4 space-y-1">
+                  {files.map((f, i) => (
+                    <p key={i} className="text-sm text-muted-foreground">📄 {f.name}</p>
+                  ))}
+                </div>
+              )}
+              <Button className="w-full mt-4" onClick={handleUpload} disabled={files.length === 0}>
+                {`Upload ${files.length} file(s)`}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     );
   }

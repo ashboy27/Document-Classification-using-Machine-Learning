@@ -53,7 +53,7 @@ def search_documents_by_text(
     document_ids = []
     visited = set()
     for chunk in chunk_qs:
-        print(chunk.distance, chunk.chunk_text[:50])  # Debug: print distance and chunk preview
+        print(chunk.distance, chunk.chunk_text[:50])
         doc_id = chunk.document_id
         if doc_id not in visited:
             visited.add(doc_id)

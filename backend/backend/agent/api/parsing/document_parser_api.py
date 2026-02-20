@@ -1,4 +1,4 @@
-from ..domain.document_parser import get_parsed_document
+from ...domain.parsing.document_parser import get_parsed_document
 
 def parse_document(file_path):
     """

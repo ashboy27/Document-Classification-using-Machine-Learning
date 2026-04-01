@@ -134,3 +134,6 @@ def get_voyage_embedding(text: str, model_name: str = "voyage-4-large") -> list[
         output_dtype="float"  
     )
     return result.embeddings[0]
+
+
+CORS_ALLOW_ALL_ORIGINS = True

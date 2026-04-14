@@ -23,16 +23,12 @@ def get_parsed_document(file_path):
     try:
         # Initialize OCR processor (singleton pattern)
         ocr_processor = OCRProcessor()
-        
         # Extract text from document using OCR
         ocr_result = ocr_processor.process_document(file_path)
-        
         # Initialize LLM classifier (singleton pattern)
         llm_classifier = LLMClassifier(temperature=0)
-        
         # Classify the document using LLM
         classified_result = llm_classifier.classify_document(ocr_result)
-        
         return classified_result
         
     except Exception as e:

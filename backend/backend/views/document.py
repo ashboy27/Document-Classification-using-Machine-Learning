@@ -89,7 +89,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
         if not files:
             return Response({"detail": "No files provided."}, status=status.HTTP_400_BAD_REQUEST)
-
+        print(f"Received {len(files)} files for upload from user {request.user.id}")
         created_documents = []
         for uploaded in files:
             try:
@@ -117,8 +117,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
             full_path = default_storage.path(saved_path)
         except Exception:
             full_path = saved_path
+        print(f"Saved uploaded file to {full_path}")
 
         parsed_content = parse_document(full_path)
+        
         print(f"Parsed content for {safe_name}: {parsed_content}")
         title = request.data.get("title") or safe_name
         document = Document.objects.create(

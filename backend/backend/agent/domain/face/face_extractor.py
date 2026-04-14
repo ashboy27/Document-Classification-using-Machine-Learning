@@ -2,6 +2,7 @@ import io
 import os
 from uuid import uuid4
 
+import numpy as np
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from PIL import Image
@@ -23,6 +24,7 @@ def extract_and_store_faces(document, file_path, FaceEmbedding):
             img_path=file_path,
             detector_backend=detector_backend,
             enforce_detection=False,
+            normalize_face=False,
         )
     except Exception:
         return
@@ -33,7 +35,11 @@ def extract_and_store_faces(document, file_path, FaceEmbedding):
             continue
 
         try:
-            image = Image.fromarray(face_array.astype("uint8"))
+            face_np = np.asarray(face_array)
+            if face_np.dtype.kind == "f" and face_np.size > 0 and face_np.max() <= 1.0:
+                face_np = face_np * 255.0
+            face_np = np.clip(face_np, 0, 255).astype("uint8")
+            image = Image.fromarray(face_np)
         except Exception:
             continue
 

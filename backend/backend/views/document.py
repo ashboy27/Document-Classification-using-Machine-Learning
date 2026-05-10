@@ -202,7 +202,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
         error_reason = parsed_content.get("error")
         raw_text = parsed_content.get("raw_text", "")
-        if error_reason or not str(raw_text).strip():
+        if error_reason:
             error_doc = self._store_error_document(
                 request,
                 entry,

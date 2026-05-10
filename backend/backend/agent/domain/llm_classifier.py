@@ -1,64 +1,32 @@
 """
 LLM Classification Module
-Handles document classification using Google Gemini API.
+Handles document classification using Groq API.
 """
 import os
 import json
-from dotenv import load_dotenv
 from typing import Dict, Any
-import google.generativeai as genai
+
+import requests
+from dotenv import load_dotenv
 
 
 class LLMClassifier:
-    def __init__(self, gemini_api_key: str = None, temperature: float = 0):
+    def __init__(self, groq_api_key: str = None, temperature: float = 0):
 
         load_dotenv()
-        
-        self.api_key = gemini_api_key or os.getenv("GEMINI_API_KEY")
+
+        self.api_key = groq_api_key or os.getenv("GROQ_API_KEY")
         if not self.api_key:
-            raise ValueError("Gemini API key required. Set GEMINI_API_KEY in .env or pass as argument.")
-        
-        genai.configure(api_key=self.api_key)
+            raise ValueError("Groq API key required. Set GROQ_API_KEY in .env or pass as argument.")
+
         self.temperature = temperature
-        
-        # Initialize model with generation config
-        generation_config = genai.GenerationConfig(
-            temperature=self.temperature,
-            top_p=0,
-            top_k=1,
-            max_output_tokens=2048,
-        )
-        
-        # Configure safety settings to be less restrictive
-        # This prevents blocking legitimate document content
-        safety_settings = [
-            {
-                "category": "HARM_CATEGORY_HARASSMENT",
-                "threshold": "BLOCK_NONE"
-            },
-            {
-                "category": "HARM_CATEGORY_HATE_SPEECH",
-                "threshold": "BLOCK_NONE"
-            },
-            {
-                "category": "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-                "threshold": "BLOCK_NONE"
-            },
-            {
-                "category": "HARM_CATEGORY_DANGEROUS_CONTENT",
-                "threshold": "BLOCK_NONE"
-            }
-        ]
-        
-        self.model = genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
-            generation_config=generation_config,
-            safety_settings=safety_settings
-        )
+        self.model = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+        self.base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
+        self.timeout = float(os.getenv("GROQ_TIMEOUT", "60"))
     
     def classify_text(self, text: str, classification_prompt: str = None) -> Dict[str, Any]:
         """
-        Send extracted text to Gemini LLM for classification and structured extraction.
+        Send extracted text to Groq LLM for classification and structured extraction.
         
         Args:
             text: The extracted text to classify
@@ -90,15 +58,46 @@ class LLMClassifier:
         prompt = f"{classification_prompt}\n\n{text}\n\nProvide response in valid JSON format only. Do not wrap in markdown code blocks."
         
         try:
-            response = self.model.generate_content(prompt)
-            if not response.parts:
+            payload = {
+                "model": self.model,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "Return only valid JSON. Do not wrap in markdown code blocks.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": self.temperature,
+                "max_tokens": int(os.getenv("GROQ_MAX_TOKENS", "2048")),
+                "top_p": 1,
+                "stream": False,
+            }
+
+            response = requests.post(
+                f"{self.base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=self.timeout,
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            choices = data.get("choices", [])
+            response_text = ""
+            if choices:
+                response_text = (choices[0].get("message") or {}).get("content", "")
+            response_text = response_text.strip()
+
+            if not response_text:
                 return {
                     "error": "Empty response from LLM",
                     "extracted_text": {},
                     "field_names": [],
                     "identifier": ""
                 }
-            response_text = response.text.strip()
             
             # Remove markdown code blocks if present (```json ... ``` or ``` ... ```)
             if response_text.startswith("```"):

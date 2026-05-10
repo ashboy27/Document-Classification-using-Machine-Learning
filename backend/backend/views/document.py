@@ -26,6 +26,7 @@ from ..models import (
     TextEmbedding,
 )
 from ..serializers import DocumentSerializer, DocumentUploadSerializer, ClassificationSaveSerializer
+from ..serializers.document import DocumentListSerializer
 from ..serializers.document import DocumentUploadSwaggerSerializer
 
 class DocumentViewSet(viewsets.ModelViewSet):

@@ -20,3 +20,25 @@ class UserSerializer(serializers.ModelSerializer):
             password=validated_data["password"]
         )
         return user
+
+    def validate_username(self, value):
+        # Enforce Django's username rules: 3-150 chars and allowed characters
+        import re
+
+        if not (3 <= len(value) <= 150):
+            raise serializers.ValidationError("Username must be between 3 and 150 characters.")
+
+        if not re.match(r"^[\w.@+-]+$", value):
+            raise serializers.ValidationError(
+                "Username may contain only letters, numbers, and @/./+/-/_ characters."
+            )
+
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("This username is already taken.")
+
+        return value
+
+    def validate_email(self, value):
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value

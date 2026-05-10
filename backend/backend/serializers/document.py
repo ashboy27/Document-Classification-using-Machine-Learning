@@ -21,6 +21,21 @@ class DocumentSerializer(serializers.ModelSerializer):
         return None
 
 
+class DocumentListSerializer(serializers.ModelSerializer):
+    file_url = serializers.SerializerMethodField()
+    uploaded_at = serializers.DateTimeField(source="Timestamp", read_only=True)
+
+    class Meta:
+        model = Document
+        fields = ["id", "title", "file_path", "file_url", "uploaded_at"]
+
+    def get_file_url(self, obj):
+        request = self.context.get("request")
+        if obj.file_path and request:
+            return request.build_absolute_uri(f"/media/{obj.file_path}")
+        return None
+
+
 class DocumentUploadSerializer(serializers.Serializer):
     file = serializers.FileField(required=False)
     files = serializers.ListField(

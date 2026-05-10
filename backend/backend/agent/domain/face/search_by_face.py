@@ -7,7 +7,7 @@ from pgvector.django import CosineDistance
 
 
 def _extract_query_embedding(file_path: str):
-    from ...model_cache import MODELS
+    from ....model_cache import MODELS
     from deepface import DeepFace
 
     model_name = os.getenv("DEEPFACE_MODEL")

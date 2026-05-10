@@ -1,4 +1,8 @@
+<<<<<<< HEAD:backend/backend/agent/api/document_parser_api.py
 from ..domain.document_parser import get_parsed_document, get_parsed_documents
+=======
+from ...domain.parsing.document_parser import get_parsed_document
+>>>>>>> 3c4823f88dfae8f4fc865be2a2de772f1dfd8d62:backend/backend/agent/api/parsing/document_parser_api.py
 
 def parse_document(file_path):
     """

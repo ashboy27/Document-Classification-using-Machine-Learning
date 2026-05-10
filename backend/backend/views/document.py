@@ -1,10 +1,6 @@
-import io
 import os
-from uuid import uuid4
 
-from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from PIL import Image
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status, viewsets
@@ -16,6 +12,7 @@ from rest_framework.response import Response
 from ..agent.api.document_parser_api import parse_documents
 from ..agent.api.clustering_api import cluster_initial, cluster_subsequent
 from ..agent.domain.clustering import compute_cluster_center
+from ..agent.api.text.text_embedding_extractor_api import extract_and_store_text_embeddings
 from ..models import (
     ClassificationOption,
     ClusterCenter,

@@ -9,8 +9,8 @@ from rest_framework.response import Response
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 
-from ..agent.api.search_by_face_api import search_by_face
-from ..agent.api.search_by_text_api import search_by_text
+from ..agent.api.face.search_by_face_api import search_by_face
+from ..agent.api.text.search_by_text_api import search_by_text
 from ..models import ClassificationOption, Document, DocumentClassification, FaceEmbedding, TextEmbedding
 from ..serializers.search import SearchByFaceSerializer, SearchByTextSerializer
 

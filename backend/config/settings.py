@@ -98,6 +98,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -133,3 +134,6 @@ def get_voyage_embedding(text: str, model_name: str = "voyage-4-large") -> list[
         output_dtype="float"  
     )
     return result.embeddings[0]
+
+
+CORS_ALLOW_ALL_ORIGINS = True

@@ -13,7 +13,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ..agent.api.document_parser_api import parse_document
+from ..agent.api.document_parser_api import parse_documents
 from ..agent.api.clustering_api import cluster_initial, cluster_subsequent
 from ..agent.domain.clustering import compute_cluster_center
 from ..models import (
@@ -50,7 +50,18 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if not uploaded_file:
             return Response({"detail": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
 
-        document = self._create_document_from_file(request, uploaded_file)
+        file_entries = self._build_file_entries(request, [uploaded_file])
+        parsed_map = self._run_remote_ocr_and_classify(file_entries)
+        document, error_doc = self._persist_document(request, file_entries[0], parsed_map)
+        if error_doc:
+            return Response(
+                {
+                    "detail": "OCR failed for this document. Please reupload.",
+                    "error_documents": [error_doc],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         serializer = self.get_serializer(document)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -92,49 +103,125 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if not files:
             return Response({"detail": "No files provided."}, status=status.HTTP_400_BAD_REQUEST)
 
+        file_entries = self._build_file_entries(request, files)
+        parsed_map = self._run_remote_ocr_and_classify(file_entries)
+
         created_documents = []
-        for uploaded in files:
+        error_documents = []
+        for entry in file_entries:
             try:
-                document = self._create_document_from_file(request, uploaded)
-                created_documents.append(document)
+                document, error_doc = self._persist_document(request, entry, parsed_map)
+                if document:
+                    created_documents.append(document)
+                if error_doc:
+                    error_documents.append(error_doc)
             except Exception as e:
                 return Response(
-                    {"detail": f"Error processing file {uploaded.name}: {str(e)}"},
+                    {"detail": f"Error processing file {entry.get('safe_name')}: {str(e)}"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
         #document id return karo from first step takay next may usko use kren for classification
         serializer = DocumentSerializer(created_documents, many=True, context={"request": request})
         return Response(
-            {"documents": serializer.data},
+            {"documents": serializer.data, "error_documents": error_documents},
             status=status.HTTP_201_CREATED,
         )
 
-    def _create_document_from_file(self, request, uploaded_file):
-        safe_name = os.path.basename(uploaded_file.name)
-        storage_path = f"documents/{request.user.id}/{safe_name}"
-        saved_path = default_storage.save(storage_path, uploaded_file)
+    def _build_file_entries(self, request, files):
+        entries = []
+        for uploaded_file in files:
+            safe_name = os.path.basename(uploaded_file.name)
+            storage_path = f"documents/{request.user.id}/{safe_name}"
+            saved_path = default_storage.save(storage_path, uploaded_file)
+
+            try:
+                full_path = default_storage.path(saved_path)
+            except Exception:
+                full_path = saved_path
+
+            entries.append(
+                {
+                    "file_id": uuid4().hex,
+                    "safe_name": safe_name,
+                    "saved_path": saved_path,
+                    "full_path": full_path,
+                    "title": request.data.get("title") or safe_name,
+                }
+            )
+        return entries
+
+    def _run_remote_ocr_and_classify(self, file_entries):
+        ocr_entries = [
+            {
+                "file_id": entry["file_id"],
+                "file_path": entry["full_path"],
+                "filename": entry["safe_name"],
+            }
+            for entry in file_entries
+        ]
+        return parse_documents(ocr_entries)
+
+    def _store_error_document(self, request, entry, reason):
+        error_dir = f"error_documents/{request.user.id}"
+        error_name = f"{uuid4().hex}_{entry['safe_name']}"
+        target_path = f"{error_dir}/{error_name}"
+
+        saved_error_path = entry.get("saved_path")
+        try:
+            if entry.get("full_path") and os.path.exists(entry["full_path"]):
+                with open(entry["full_path"], "rb") as handle:
+                    saved_error_path = default_storage.save(
+                        target_path,
+                        ContentFile(handle.read()),
+                    )
+        except Exception:
+            saved_error_path = entry.get("saved_path")
+
+        if saved_error_path and saved_error_path != entry.get("saved_path"):
+            try:
+                default_storage.delete(entry.get("saved_path"))
+            except Exception:
+                pass
 
         try:
-            full_path = default_storage.path(saved_path)
+            file_url = request.build_absolute_uri(f"/media/{saved_error_path}")
         except Exception:
-            full_path = saved_path
+            file_url = None
 
-        parsed_content = parse_document(full_path)
-        print(f"Parsed content for {safe_name}: {parsed_content}")
-        title = request.data.get("title") or safe_name
+        return {
+            "title": entry.get("title") or entry.get("safe_name"),
+            "file_path": saved_error_path,
+            "file_url": file_url,
+            "error": reason,
+        }
+
+    def _persist_document(self, request, entry, parsed_map):
+        parsed_content = parsed_map.get(entry["file_id"], {})
+        print(f"Parsed content for {entry['safe_name']}: {parsed_content}")
+
+        error_reason = parsed_content.get("error")
+        raw_text = parsed_content.get("raw_text", "")
+        if error_reason or not str(raw_text).strip():
+            error_doc = self._store_error_document(
+                request,
+                entry,
+                error_reason or "Empty OCR text",
+            )
+            return None, error_doc
+
         document = Document.objects.create(
-            title=title,
+            title=entry["title"],
             user_id=request.user,
-            file_path=saved_path,
-            raw_text=parsed_content.get("raw_text", ""),
+            file_path=entry["saved_path"],
+            raw_text=raw_text,
             extracted_text=parsed_content.get("extracted_text"),
             field_names=parsed_content.get("field_names"),
             identifier=parsed_content.get("identifier"),
         )
-        self._extract_and_store_faces(document, full_path)
+        self._extract_and_store_faces(document, entry["full_path"])
         self._extract_and_store_text_embeddings(document)
-        return document
+        return document, None
 
 
     def _extract_and_store_text_embeddings(self, document):
@@ -493,6 +580,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         
         data = serializer.validated_data
+
+        error_documents = data.get("error_documents", [])
         
         # Ignore Duplicates completely
         known = data.get("Known", {})
@@ -597,9 +686,22 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     },
                 )
 
+        deleted_errors = 0
+        if error_documents:
+            prefix = f"error_documents/{request.user.id}/"
+            for path in error_documents:
+                if not path or not path.startswith(prefix):
+                    continue
+                try:
+                    default_storage.delete(path)
+                    deleted_errors += 1
+                except Exception:
+                    pass
+
         return Response({
             "detail": "Classifications saved successfully",
             "known_links_created": known_count,
             "new_classifications": new_classifications,
-            "unknown_links_created": unknown_count
+            "unknown_links_created": unknown_count,
+            "error_documents_deleted": deleted_errors,
         }, status=status.HTTP_200_OK)

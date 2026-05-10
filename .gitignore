@@ -96,3 +96,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+test_document
+paddle_separate

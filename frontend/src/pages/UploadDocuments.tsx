@@ -19,6 +19,13 @@ interface DocFile {
   title: string;
 }
 
+interface ErrorDoc {
+  title: string;
+  file_path?: string;
+  file_url?: string;
+  error?: string;
+}
+
 interface ClassificationGroup {
   Name: string;
   Description: string;
@@ -38,6 +45,7 @@ export default function UploadDocuments() {
   const [files, setFiles] = useState<File[]>([]);
   const [stage, setStage] = useState<UploadStage>("idle");
   const [data, setData] = useState<ClassificationData | null>(null);
+  const [errorDocs, setErrorDocs] = useState<ErrorDoc[]>([]);
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
@@ -54,14 +62,23 @@ export default function UploadDocuments() {
     try {
       const uploadResult = await uploadDocuments(files);
       docIds = (uploadResult.documents || []).map((d: any) => d.id);
+      setErrorDocs(Array.isArray(uploadResult.error_documents) ? uploadResult.error_documents : []);
       toast.success("Extraction complete!");
     } catch (err: any) {
       toast.error("Extraction failed: " + (err.message || ""));
       setStage("idle");
+      setErrorDocs([]);
       return;
     }
 
     // --- Stage 2: Classify ---
+    if (docIds.length === 0) {
+      setData({ Duplicates: {}, Known: {}, Unknown: {} });
+      setStage("done");
+      toast.error("All documents failed OCR. Please reupload the error documents.");
+      return;
+    }
+
     setStage("classifying");
     try {
       const classifyResult = await classifyDocuments(docIds);
@@ -155,12 +172,17 @@ export default function UploadDocuments() {
     }
     setSaving(true);
     try {
-      await saveClassifications(data);
+      const payload = {
+        ...data,
+        error_documents: errorDocs.map((doc) => doc.file_path).filter(Boolean),
+      };
+      await saveClassifications(payload);
       toast.success("Classifications saved!");
       // Reset to the initial upload view and navigate there
       setData(null);
       setFiles([]);
       setStage("idle");
+      setErrorDocs([]);
       navigate("/upload", { replace: true });
     } catch (err: any) {
       toast.error("Save failed: " + (err.message || ""));
@@ -340,6 +362,7 @@ export default function UploadDocuments() {
   };
 
   const duplicateEntries = Object.entries(data.Duplicates);
+  const errorEntries = errorDocs || [];
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -363,6 +386,34 @@ export default function UploadDocuments() {
           </Button>
         </div>
       </div>
+
+      {errorEntries.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-5 w-5 text-destructive" />
+            <h3 className="text-lg font-semibold">Error Documents</h3>
+            <Badge variant="destructive">{errorEntries.length}</Badge>
+          </div>
+          <Card className="border-l-4 border-l-destructive">
+            <CardContent className="pt-4 space-y-3">
+              <p className="text-sm text-destructive">
+                These documents failed OCR or returned empty text. Please reupload them.
+              </p>
+              <div className="space-y-2">
+                {errorEntries.map((doc, idx) => (
+                  <DocumentCard
+                    key={`${doc.file_path || doc.title}-${idx}`}
+                    title={doc.title}
+                    fileUrl={doc.file_url}
+                    filePath={doc.file_path}
+                    extra={doc.error ? <p className="text-xs text-destructive mt-1">{doc.error}</p> : undefined}
+                  />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <DragDropContext onDragEnd={handleDragEnd}>
         {/* Unknown */}

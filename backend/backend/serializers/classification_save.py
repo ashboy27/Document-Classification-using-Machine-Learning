@@ -28,6 +28,11 @@ class ClassificationSaveSerializer(serializers.Serializer):
     Duplicates = serializers.DictField(required=False, allow_empty=True)
     Known = serializers.DictField(required=False, allow_empty=True)
     Unknown = serializers.DictField(required=False, allow_empty=True)
+    error_documents = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        allow_empty=True,
+    )
     
     def validate_Known(self, value):
         """Validate Known dict structure"""

@@ -19,15 +19,32 @@ export default function Register() {
     e.preventDefault();
     setLoading(true);
     try {
+      // Client-side username validation before calling server
+      const usernameValid = validateUsername(username);
+      if (!usernameValid.valid) {
+        toast.error(usernameValid.message);
+        setLoading(false);
+        return;
+      }
+
       await registerUser({ username, email, password });
       toast.success("Account created! Please sign in.");
       navigate("/login");
     } catch (err: any) {
-      toast.error("Registration failed. " + (err.message || ""));
+      const msg = err?.message || "Registration failed. Please try again.";
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
+
+  function validateUsername(value: string): { valid: boolean; message?: string } {
+    if (!value || value.trim().length === 0) return { valid: false, message: "Username is required." };
+    if (value.length < 3 || value.length > 150) return { valid: false, message: "Username must be between 3 and 150 characters." };
+    const re = /^[\w.@+-]+$/;
+    if (!re.test(value)) return { valid: false, message: "Username may contain only letters, numbers, and @/./+/-/_ characters." };
+    return { valid: true };
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/40 p-4">

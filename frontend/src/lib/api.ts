@@ -47,14 +47,35 @@ async function request(path: string, options: RequestInit = {}) {
 
 // Auth
 export async function registerUser(data: { username: string; email: string; password: string }) {
-  return fetch(`${API_BASE}/api/users/`, {
+  const res = await fetch(`${API_BASE}/api/users/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
-  }).then(async (res) => {
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
   });
+
+  if (res.status >= 500) {
+    throw new Error("Server error. Please try again later.");
+  }
+
+  if (!res.ok) {
+    // Try parse field errors returned by DRF serializer
+    const text = await res.text();
+    try {
+      const payload = JSON.parse(text || "{}");
+      if (payload && typeof payload === "object") {
+        if (payload.username) throw new Error(payload.username.join(" "));
+        if (payload.email) throw new Error(payload.email.join(" "));
+        if (payload.password) throw new Error("Password invalid or too weak.");
+        if (payload.detail) throw new Error("Registration failed. " + payload.detail);
+      }
+    } catch (e: any) {
+      // If parsing failed with SyntaxError, ignore and fall back; rethrow other Errors we intentionally threw above
+      if (e && e.name !== "SyntaxError") throw e;
+    }
+    throw new Error("Registration failed. Please check your input.");
+  }
+
+  return res.json();
 }
 
 export async function testLogin(username: string, password: string) {
@@ -62,7 +83,19 @@ export async function testLogin(username: string, password: string) {
   const res = await fetch(`${API_BASE}/api/documents/`, {
     headers: { Authorization: `Basic ${encoded}` },
   });
-  if (!res.ok) throw new Error("Invalid credentials");
+
+  if (res.status >= 500) {
+    throw new Error("Server error. Please try again later.");
+  }
+
+  if (res.status === 401) {
+    throw new Error("Invalid credentials");
+  }
+
+  if (!res.ok) {
+    throw new Error("Login failed. Please try again.");
+  }
+
   return true;
 }
 

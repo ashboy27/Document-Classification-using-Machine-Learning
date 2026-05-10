@@ -4,6 +4,7 @@ import { DocumentCard } from "@/components/DocumentCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Search, Loader2 } from "lucide-react";
 
 interface Doc {
@@ -23,19 +24,35 @@ export default function ViewDocuments() {
   const [filterClass, setFilterClass] = useState("all");
 
   useEffect(() => {
-    Promise.all([getDocuments(), getDocumentClassifications(), getClassificationOptions()])
-      .then(([docs, cls, opts]) => {
+    let cancelled = false;
+
+    getDocuments()
+      .then((docs) => {
+        if (cancelled) return;
         setDocuments(Array.isArray(docs) ? docs : []);
-        // Build doc_id -> classification name map
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    Promise.all([getDocumentClassifications(), getClassificationOptions()])
+      .then(([cls, opts]) => {
+        if (cancelled) return;
         if (Array.isArray(cls)) {
           const map: Record<number, string> = {};
-          cls.forEach((c: any) => { if (c.document_id && c.classification_name) map[c.document_id] = c.classification_name; });
+          cls.forEach((c: any) => {
+            if (c.document_id && c.classification_name) map[c.document_id] = c.classification_name;
+          });
           setClassifications(map);
         }
         if (Array.isArray(opts)) setClassOptions(opts);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = documents.filter((d) => {
@@ -46,8 +63,30 @@ export default function ViewDocuments() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="space-y-6 max-w-4xl mx-auto">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+
+        <div className="flex gap-3 flex-wrap">
+          <div className="flex-1 min-w-[200px]">
+            <Skeleton className="h-10 w-full" />
+          </div>
+          <Skeleton className="h-10 w-[200px]" />
+        </div>
+
+        <div className="grid gap-2">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="flex items-center gap-3 rounded-md border bg-card p-3">
+              <Skeleton className="h-20 w-16 rounded" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-3/5" />
+                <Skeleton className="h-3 w-2/5" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

@@ -25,7 +25,7 @@ export default function Login() {
       setLoggedIn();
       navigate("/upload");
     } catch {
-      toast.error("Invalid credentials. Please try again.");
+      toast.error("Invalid credentials or server error. Please try again.");
     } finally {
       setLoading(false);
     }

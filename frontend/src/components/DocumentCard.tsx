@@ -8,14 +8,13 @@ interface DocumentCardProps {
   id?: number;
   extra?: React.ReactNode;
   className?: string;
+  showPreview?: boolean;
 }
 
-export function DocumentCard({ title, fileUrl, filePath, extra, className }: DocumentCardProps) {
+export function DocumentCard({ title, fileUrl, filePath, extra, className, showPreview = true }: DocumentCardProps) {
   const url = fileUrl || (filePath ? getFileUrl(filePath) : "#");
   const lowerUrl = url.toLowerCase();
-  const isPdf = lowerUrl.includes(".pdf");
   const isImage = [".png", ".jpg", ".jpeg", ".webp", ".gif"].some((ext) => lowerUrl.includes(ext));
-  const previewUrl = url;
 
   return (
     <div
@@ -23,15 +22,16 @@ export function DocumentCard({ title, fileUrl, filePath, extra, className }: Doc
       onClick={() => url !== "#" && window.open(url, "_blank")}
     >
       <div className="w-16 h-20 rounded bg-muted/70 border border-border flex items-center justify-center shrink-0 overflow-hidden">
-        {isImage && (
+        {showPreview && isImage ? (
           <img
-            src={previewUrl}
+            src={url}
             alt="Document preview"
             className="h-full w-full object-cover pointer-events-none"
             loading="lazy"
           />
+        ) : (
+          <FileText className="h-4 w-4 text-muted-foreground" />
         )}
-        {!isImage && <FileText className="h-4 w-4 text-muted-foreground" />}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{title}</p>

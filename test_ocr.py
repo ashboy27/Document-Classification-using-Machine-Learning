@@ -10,7 +10,7 @@ def collect_files(folder):
     file_paths = []
     for name in sorted(os.listdir(folder)):
         path = os.path.join(folder, name)
-        if os.path.isfile(path):
+        if os.path.isfile(path) and name.lower().endswith("image.png"):
             file_paths.append(path)
     return file_paths
 

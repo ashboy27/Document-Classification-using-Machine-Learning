@@ -15,7 +15,7 @@ export function DocumentCard({ title, fileUrl, filePath, extra, className }: Doc
   const lowerUrl = url.toLowerCase();
   const isPdf = lowerUrl.includes(".pdf");
   const isImage = [".png", ".jpg", ".jpeg", ".webp", ".gif"].some((ext) => lowerUrl.includes(ext));
-  const previewUrl = isPdf ? `${url}#page=1&view=fitH` : url;
+  const previewUrl = url;
 
   return (
     <div
@@ -31,14 +31,7 @@ export function DocumentCard({ title, fileUrl, filePath, extra, className }: Doc
             loading="lazy"
           />
         )}
-        {isPdf && (
-          <iframe
-            src={previewUrl}
-            title="Document preview"
-            className="h-full w-full pointer-events-none"
-          />
-        )}
-        {!isImage && !isPdf && <FileText className="h-4 w-4 text-muted-foreground" />}
+        {!isImage && <FileText className="h-4 w-4 text-muted-foreground" />}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{title}</p>

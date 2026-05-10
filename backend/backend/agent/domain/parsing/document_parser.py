@@ -6,7 +6,7 @@ import os
 from typing import Any, Dict, List
 
 from .llm_classifier import LLMClassifier
-from .ocr_service_client import run_ocr_for_files
+from ..ocr_service_client import run_ocr_for_files
 
 
 def get_parsed_documents(file_entries: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:

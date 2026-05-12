@@ -1,14 +1,14 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-import { uploadDocuments, classifyDocuments, saveClassifications } from "@/lib/api";
-import { DocumentCard } from "@/components/DocumentCard";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { uploadDocuments, classifyDocuments, saveClassifications } from "../lib/api";
+import { DocumentCard } from "../components/DocumentCard";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { Upload, Plus, Trash2, Save, GripVertical, AlertCircle, CheckCircle, HelpCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -50,6 +50,19 @@ export default function UploadDocuments() {
   const [errorDocs, setErrorDocs] = useState<ErrorDoc[]>([]);
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
+  const hasPendingWork = stage !== "idle" || data !== null || saving;
+
+  useEffect(() => {
+    if (!hasPendingWork) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasPendingWork]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) setFiles(Array.from(e.target.files));
@@ -303,7 +316,7 @@ export default function UploadDocuments() {
                         <Label className="text-xs">Name</Label>
                         <Input
                           value={group.Name || ""}
-                          onChange={(e) => updateGroupMeta(sectionName, groupId, "Name", e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateGroupMeta(sectionName, groupId, "Name", e.target.value)}
                           placeholder={`Classification ${groupId}`}
                         />
                       </div>
@@ -311,7 +324,7 @@ export default function UploadDocuments() {
                         <Label className="text-xs">Description</Label>
                         <Input
                           value={group.Description || ""}
-                          onChange={(e) => updateGroupMeta(sectionName, groupId, "Description", e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateGroupMeta(sectionName, groupId, "Description", e.target.value)}
                           placeholder="Describe this classification"
                         />
                       </div>

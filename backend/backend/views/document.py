@@ -1,4 +1,5 @@
 import io
+import logging
 import os
 from uuid import uuid4
 
@@ -29,6 +30,27 @@ from ..serializers import DocumentSerializer, DocumentUploadSerializer, Classifi
 from ..serializers.document import DocumentListSerializer
 from ..serializers.document import DocumentUploadSwaggerSerializer
 
+logger = logging.getLogger(__name__)
+
+ALLOWED_UPLOAD_SUFFIXES = {
+    ".bmp",
+    ".dib",
+    ".jpeg",
+    ".jpg",
+    ".json",
+    ".png",
+    ".webp",
+    ".pbm",
+    ".pgm",
+    ".ppm",
+    ".pnm",
+    ".sr",
+    ".ras",
+    ".tiff",
+    ".tif",
+    ".pdf",
+}
+
 class DocumentViewSet(viewsets.ModelViewSet):
     serializer_class = DocumentSerializer
     parser_classes = [MultiPartParser, FormParser]
@@ -50,6 +72,16 @@ class DocumentViewSet(viewsets.ModelViewSet):
         uploaded_file = request.FILES.get("file")
         if not uploaded_file:
             return Response({"detail": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
+        if not self._is_allowed_upload_file(uploaded_file.name):
+            return Response(
+                {
+                    "detail": (
+                        "Unsupported file type. Allowed types are: "
+                        "bmp, dib, jpeg, jpg, png, webp, pbm, pgm, ppm, pnm, sr, ras, tiff, tif, pdf."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         file_entries = self._build_file_entries(request, [uploaded_file])
         parsed_map = self._run_remote_ocr_and_classify(file_entries)
@@ -104,13 +136,44 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if not files:
             return Response({"detail": "No files provided."}, status=status.HTTP_400_BAD_REQUEST)
 
+        invalid_files = [file.name for file in files if not self._is_allowed_upload_file(file.name)]
+        if invalid_files:
+            return Response(
+                {
+                    "detail": (
+                        "Unsupported file type. Allowed types are: "
+                        "bmp, dib, jpeg, jpg, png, webp, pbm, pgm, ppm, pnm, sr, ras, tiff, tif, pdf."
+                    ),
+                    "invalid_files": invalid_files,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         file_entries = self._build_file_entries(request, files)
         parsed_map = self._run_remote_ocr_and_classify(file_entries)
 
         created_documents = []
         error_documents = []
+        processing_debug = []
         for entry in file_entries:
             try:
+                parsed_content = parsed_map.get(entry["file_id"], {})
+                logger.info(
+                    "[Upload] %s -> source=%s cache_hit=%s",
+                    entry["safe_name"],
+                    parsed_content.get("processing_source", "unknown"),
+                    parsed_content.get("cache_hit", False),
+                )
+                processing_debug.append(
+                    {
+                        "title": entry.get("title") or entry.get("safe_name"),
+                        "safe_name": entry.get("safe_name"),
+                        "processing_source": parsed_content.get("processing_source", "unknown"),
+                        "cache_hit": bool(parsed_content.get("cache_hit", False)),
+                        "cache_name": parsed_content.get("cache_name", ""),
+                        "error": parsed_content.get("error"),
+                    }
+                )
                 document, error_doc = self._persist_document(request, entry, parsed_map)
                 if document:
                     created_documents.append(document)
@@ -125,7 +188,11 @@ class DocumentViewSet(viewsets.ModelViewSet):
         #document id return karo from first step takay next may usko use kren for classification
         serializer = DocumentSerializer(created_documents, many=True, context={"request": request})
         return Response(
-            {"documents": serializer.data, "error_documents": error_documents},
+            {
+                "documents": serializer.data,
+                "error_documents": error_documents,
+                "processing_debug": processing_debug,
+            },
             status=status.HTTP_201_CREATED,
         )
 
@@ -144,6 +211,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
             entries.append(
                 {
                     "file_id": uuid4().hex,
+                    "user_id": request.user.id,
+                    "username": request.user.username,
                     "safe_name": safe_name,
                     "saved_path": saved_path,
                     "full_path": full_path,
@@ -152,12 +221,19 @@ class DocumentViewSet(viewsets.ModelViewSet):
             )
         return entries
 
+    def _is_allowed_upload_file(self, filename):
+        _, ext = os.path.splitext(filename or "")
+        return ext.lower() in ALLOWED_UPLOAD_SUFFIXES
+
     def _run_remote_ocr_and_classify(self, file_entries):
         ocr_entries = [
             {
                 "file_id": entry["file_id"],
+                "user_id": entry.get("user_id"),
+                "username": entry.get("username"),
                 "file_path": entry["full_path"],
                 "filename": entry["safe_name"],
+                "safe_name": entry["safe_name"],
             }
             for entry in file_entries
         ]
@@ -199,7 +275,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
     def _persist_document(self, request, entry, parsed_map):
         parsed_content = parsed_map.get(entry["file_id"], {})
-        print(f"Parsed content for {entry['safe_name']}: {parsed_content}")
+        logger.debug("[Persist] Parsed content for %s: %s", entry["safe_name"], parsed_content)
 
         error_reason = parsed_content.get("error")
         raw_text = parsed_content.get("raw_text", "")
@@ -339,22 +415,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
         Check if the new document is a duplicate of an existing one.
         Duplicates are determined by matching the identifier field value.
         """
-        if not new_document.identifier:
-            return False
-
-        existing_docs = Document.objects.filter(
-            user_id=user_id, identifier=new_document.identifier
-        ).exclude(id=new_document.id)
-
-        for existing_doc in existing_docs:
-            if existing_doc.extracted_text and isinstance(existing_doc.extracted_text, dict):
-                new_extracted = new_document.extracted_text or {}
-                if isinstance(new_extracted, dict):
-                    if (
-                        existing_doc.extracted_text.get(new_document.identifier)
-                        == new_extracted.get(new_document.identifier)
-                    ):
-                        return True
+        # Duplicate detection is temporarily disabled so HDBSCAN runs over all documents.
+        # The identifier-based comparison is left here for re-enabling later.
         return False
 
     def _classify_documents(self, request, documents):

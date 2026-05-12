@@ -1,0 +1,41 @@
+4.4 Classification and Extraction Flow (as currently implemented)
+
+4.4.1 LLM Extraction
+In current project, after OCR text comes back, extraction is done by LLMClassifier in backend/agent/domain/parsing/llm_classifier.py. The classifier takes raw_text and sends one prompt to Groq chat completion API. Prompt asks model to return only JSON with extracted_text, field_names, and identifier. There is round-robin API key usage between GROQ_API_KEY and GROQ_API_KEY_1, and failover for some server-side errors. Response is parsed as JSON, and if model sends markdown wrappers or extra text then code tries to clean and recover JSON. If parsing still fails or API gives error then it returns empty extracted_text plus error details. Important thing, right now there is no extra deterministic validation layer for CNIC/date/passport formats in this module, and there is no dedicated human-review queue created by this extraction step. It only returns structured fields (or error) and these values are merged into document-level parsed result.
+
+4.4.2 Initial Upload / First-time Classification
+When user is new in system and no previous classification state is present, flow is more discovery based. First the documents are uploaded and stored, then text extraction pipeline runs (cache path if available for that user/file context, otherwise normal OCR path), and after that LLM layer converts plain text into structured fields which can be used later by clustering and search. So at this stage system is not trying to fit document into old buckets, because old buckets are not there yet.
+
+After extraction and storage, first-time classification step does grouping in open way, mostly to discover natural document clusters from embeddings. In practical sense it means system creates unknown groups from similarity and sends them for user naming/confirmation, instead of forcing pre-defined class ids too early. Once user saves these groups, classification options and centers are created, and this becomes the base memory of that user for future uploads.
+
+4.4.3 Subsequent Upload / Existing-user Classification
+For existing users, architecture changes from discovery mode to assignment mode. Upload and extraction part still remains almost same (cache check, OCR if needed, LLM structuring), but classification stage now compares incoming document representation with already learned user categories. So system tries to place new document into known group first, which gives more stable behavior over time and makes user experience faster because many files can be auto-grouped.
+
+At same time, system still keeps flexibility: if a document does not look close to existing groups, it is kept in unknown side for user review and possible new category creation. After user saves decisions, links are updated and group centers are refreshed, so model memory of that user becomes better with each cycle. In simple words, first upload teaches the system what classes exist for that user, and later uploads keep using and refining that learned structure.
+
+4.8 Frontend Design
+
+4.8.1 Overall React SPA Structure
+The frontend is built as a single page React application, so page navigation feels smooth and there is no full reload every time user moves around. The app uses route based structure with one main layout that keeps sidebar and top header on screen, while each page changes inside the outlet area. This make the app feel more like a working dashboard and less like simple static website. The design is centered around document work flow, so the user can go from login to upload, then review, then search without losing context.
+
+In current implementation the frontend talks to backend by API helper functions, and those functions are used across different pages. Authentication state is stored in browser local storage and then attached to requests, so the app can keep user session between refreshes. The visual design is built with card style panels, soft spacing, sidebar navigation, and small icons, which makes the interface easy to scan even when many sections are present.
+
+4.8.2 Login and Register Screens
+The login and register pages are the entry point of the system. Both pages use a centered card layout with simple form fields and short helper text, so user can understand them very fast. Login screen asks for username and password, while register screen asks for username, email, and password. This part of frontend is intentionally light and direct, because the main work of the app starts after authentication.
+
+These screens also have a very practical flow behind them. On login, the frontend tests credentials, saves them in browser storage, and then redirects user into the main workspace. On register, it validates username a bit on client side before sending request, which helps avoid some unnecessary bad submissions. It is not fancy form design, but it does the job clearly and keeps the first user interaction simple.
+
+4.8.3 Document Upload Workspace
+The upload page is the main working screen of the application and it is designed like a process area, not just a file picker. User can select multiple files and then the page moves through processing states like extracting and classifying. During upload there is a visual progress overlay with spinner and stage labels, so user can see that system is actually doing work instead of freezing. This is important because document processing can take time, especially with many files.
+
+After upload starts, the frontend waits for backend response and then shows next state when extraction is done. It also keeps a preview list of selected files before upload, which gives user a chance to see what will be processed. After backend returns document ids, the page switches to classification review mode where documents can be organized by drag and drop. This makes upload page not only an input screen, but also a working review surface where user can manage results from OCR and clustering in one place.
+
+4.8.4 Document Library and Detail Review
+The document list page works like a library view for all stored documents. It uses a clean card and filter style layout, so users can search by title and also filter by classification. The page shows document name, classification badge, and upload date, which gives enough information without making interface too crowded. It is more like a browsing panel where user can quickly check what has been uploaded and how it was grouped.
+
+The document detail flow is supported by reusable document cards that can show file path, preview link, and extra information when needed. The frontend is not building a very complex detail viewer in one page, but it is structured so document item can carry metadata and classification state through the app. This design keeps the data presentation light and flexible, and it matches the backend idea that every document can later be revisited, classified again, or searched from different views.
+
+4.8.5 Search and Settings Style Pages
+The search part of frontend is split into text search and face search, and both are designed as simple focused tools. Text search has input box and result list, while face search has image upload box and result list. This separation is useful because the two search modes are different in nature, and user should not be forced to use same workflow for both. Search pages keep the interface minimal so user can type or upload and immediately see results.
+
+There is also a required-fields page which behaves like a management or settings area for classifications. It allows user to create classification options and define required fields for them, which is useful when document types need some structured control. In the current frontend this acts like an administrative configuration screen more than a heavy admin panel. Overall the frontend design is focused on task flow: upload, review, search, and manage rules, all in a simple dashboard layout that stays readable and practical.

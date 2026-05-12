@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+const ALLOWED_UPLOAD_SUFFIXES = ".bmp,.dib,.jpeg,.jpg,.png,.webp,.pbm,.pgm,.ppm,.pnm,.sr,.ras,.tiff,.tif,.pdf,.json";
+
 interface DocFile {
   id: number;
   file_path?: string;
@@ -61,8 +63,12 @@ export default function UploadDocuments() {
     let docIds: number[] = [];
     try {
       const uploadResult = await uploadDocuments(files);
+      console.log("[UploadDocuments] upload result", uploadResult);
       docIds = (uploadResult.documents || []).map((d: any) => d.id);
       setErrorDocs(Array.isArray(uploadResult.error_documents) ? uploadResult.error_documents : []);
+      if (Array.isArray(uploadResult.processing_debug)) {
+        console.table(uploadResult.processing_debug);
+      }
       toast.success("Extraction complete!");
     } catch (err: any) {
       toast.error("Extraction failed: " + (err.message || ""));
@@ -82,6 +88,7 @@ export default function UploadDocuments() {
     setStage("classifying");
     try {
       const classifyResult = await classifyDocuments(docIds);
+      console.log("[UploadDocuments] classify result", classifyResult);
       setData(classifyResult);
       toast.success("Classification complete!");
       setStage("done");
@@ -255,7 +262,7 @@ export default function UploadDocuments() {
                 <Upload className="h-10 w-10 text-muted-foreground mb-3" />
                 <span className="text-sm font-medium">Click to select files or drag & drop</span>
                 <span className="text-xs text-muted-foreground mt-1">PDF, images, and other documents</span>
-                <input type="file" multiple className="hidden" onChange={handleFileChange} />
+                <input type="file" multiple accept={ALLOWED_UPLOAD_SUFFIXES} className="hidden" onChange={handleFileChange} />
               </label>
               {files.length > 0 && (
                 <div className="mt-4 space-y-1">

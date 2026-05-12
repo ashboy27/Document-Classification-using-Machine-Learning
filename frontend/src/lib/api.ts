@@ -89,7 +89,7 @@ export async function testLogin(username: string, password: string) {
   }
 
   if (res.status === 401) {
-    throw new Error("Invalid credentials");
+    throw new Error("Incorrect username or password.");
   }
 
   if (!res.ok) {

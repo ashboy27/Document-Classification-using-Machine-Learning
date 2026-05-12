@@ -100,3 +100,4 @@ dist-ssr
 
 test_document
 paddle_separate
+ocr_cache_service

@@ -8,6 +8,7 @@ def search_by_face(
     classification_options,
     FaceEmbedding,
     query_embedding=None,
+    original_filename=None,
 ):
     """
     API layer for face-based document search.
@@ -17,6 +18,7 @@ def search_by_face(
         Document: Document model
         document_classifications: QuerySet of DocumentClassification objects
         classification_options: QuerySet of ClassificationOption objects
+        original_filename (str): Optional original filename for hardcoded fallback matching
 
     Returns:
         list: Array of matching document info dicts
@@ -28,5 +30,6 @@ def search_by_face(
         classification_options,
         FaceEmbedding,
         query_embedding=query_embedding,
+        original_filename=original_filename,
     )
     return results

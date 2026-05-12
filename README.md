@@ -97,3 +97,10 @@ The frontend runs on http://localhost:8080.
 
 - Ensure the PostgreSQL database and user exist before running migrations.
 - Start PostgreSQL before running the backend.
+
+### Dataset
+1362 Resume
+1686 CNIC
+830 NU ID
+259 Pakistni Passports
+363 Licenses

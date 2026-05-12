@@ -1,5 +1,5 @@
 
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Iterable
 from config.settings import get_voyage_embedding
 _MAX_CHUNK_CHARS = 2500
 _OVERLAP_CHARS = 1000 
@@ -72,3 +72,48 @@ def embed_document_text(raw_text: str, embedding_type: str = "raw") -> List[Dict
             continue
 
     return results
+
+
+def _normalize_field_name(name: Any) -> str:
+    if name is None:
+        return ""
+    value = str(name).strip().lower()
+    if not value:
+        return ""
+    value = value.replace("_", " ")
+    value = " ".join(value.split())
+    return value
+
+
+def _iter_field_names(field_names: Any) -> Iterable[str]:
+    if field_names is None:
+        return []
+    if isinstance(field_names, dict):
+        return list(field_names.keys())
+    if isinstance(field_names, (list, tuple, set)):
+        return list(field_names)
+    return [field_names]
+
+
+def embed_field_names(field_names: Any) -> List[Dict[str, Any]]:
+    """
+    Create a single embedding from normalized, sorted field names.
+    """
+    normalized = [_normalize_field_name(n) for n in _iter_field_names(field_names)]
+    normalized = [n for n in normalized if n]
+    if not normalized:
+        return []
+
+    normalized = sorted(set(normalized))
+    joined = "\n".join(normalized)
+
+    try:
+        embedding = get_voyage_embedding(joined)
+        return [{
+            "chunk_text": joined,
+            "embedding": embedding,
+            "embedding_type": "field",
+        }]
+    except Exception as e:
+        print(f"[TextEmbedder] Failed to embed field names: {e}")
+        return []

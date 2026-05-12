@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.cluster import HDBSCAN
 
 
-def get_document_embeddings(document_ids, TextEmbedding, embedding_type="extracted"):
+def get_document_embeddings(document_ids, TextEmbedding, embedding_type="field"):
     """
     Get a single representative embedding per document by averaging
     all chunk embeddings of the given type belonging to that document.
@@ -14,7 +14,7 @@ def get_document_embeddings(document_ids, TextEmbedding, embedding_type="extract
     Args:
         document_ids: list of document PKs
         TextEmbedding: the TextEmbedding model class
-        embedding_type: "raw" or "extracted"
+        embedding_type: "raw", "extracted", or "field"
 
     Returns:
         dict  {document_id: np.ndarray}
@@ -38,7 +38,7 @@ def get_document_embeddings(document_ids, TextEmbedding, embedding_type="extract
     return doc_embeddings
 
 
-def cluster_documents(document_ids, TextEmbedding, min_cluster_size=2, min_samples=1):
+def cluster_documents(document_ids, TextEmbedding, min_cluster_size=2, min_samples=1, embedding_type="field"):
     """
     Run HDBSCAN clustering on the average text embeddings of a set of
     documents.
@@ -52,7 +52,7 @@ def cluster_documents(document_ids, TextEmbedding, min_cluster_size=2, min_sampl
     Returns:
         dict  {document_id: cluster_label}  (-1 ka matlab noise)
     """
-    doc_embeddings = get_document_embeddings(document_ids, TextEmbedding)
+    doc_embeddings = get_document_embeddings(document_ids, TextEmbedding, embedding_type)
     missing_ids = [did for did in document_ids if did not in doc_embeddings]
 
     if len(doc_embeddings) < 2:
@@ -81,14 +81,14 @@ def cluster_documents(document_ids, TextEmbedding, min_cluster_size=2, min_sampl
     return result
 
 
-def compute_cluster_center(document_ids, TextEmbedding, embedding_type="extracted"):
+def compute_cluster_center(document_ids, TextEmbedding, embedding_type="field"):
     """
     Compute the center embedding for a set of documents.
 
     Args:
         document_ids: list of document PKs
         TextEmbedding: the TextEmbedding model class
-        embedding_type: "raw" or "extracted"
+        embedding_type: "raw", "extracted", or "field"
 
     Returns:
         list[float]
@@ -101,9 +101,9 @@ def compute_cluster_center(document_ids, TextEmbedding, embedding_type="extracte
 
 
 def assign_to_nearest_center(document_ids, TextEmbedding, ClusterCenter, user,
-                              threshold=0.35):
+                              threshold=0.35, embedding_type="field"):
     """
-    For each document, compare its extracted-text embedding against all
+    For each document, compare its text embedding against all
     existing cluster centers and assign it to the nearest one (if the
     cosine distance is below *threshold*), otherwise mark as unknown.
 
@@ -118,7 +118,7 @@ def assign_to_nearest_center(document_ids, TextEmbedding, ClusterCenter, user,
         known:   dict  {classification_option_id: [doc_id, ...]}
         unknown: list  [doc_id, ...]
     """
-    doc_embeddings = get_document_embeddings(document_ids, TextEmbedding, "extracted")
+    doc_embeddings = get_document_embeddings(document_ids, TextEmbedding, embedding_type)
 
     centers = list(
         ClusterCenter.objects.filter(user_id=user)

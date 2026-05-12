@@ -101,3 +101,12 @@ dist-ssr
 test_document
 paddle_separate
 ocr_cache_service
+data_folder
+cluster_plots
+rotated
+test_document1
+unlabelled
+guide.txt
+SCHEMA_EXPLANATION.md
+test_external_ocr.py
+cluster_field_embeddings.py

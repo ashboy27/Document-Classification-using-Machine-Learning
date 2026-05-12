@@ -7,11 +7,22 @@ interface DocumentCardProps {
   filePath?: string;
   id?: number;
   extra?: React.ReactNode;
+  leading?: React.ReactNode;
   className?: string;
   showPreview?: boolean;
+  openOnClick?: boolean;
 }
 
-export function DocumentCard({ title, fileUrl, filePath, extra, className, showPreview = true }: DocumentCardProps) {
+export function DocumentCard({
+  title,
+  fileUrl,
+  filePath,
+  extra,
+  leading,
+  className,
+  showPreview = true,
+  openOnClick = true,
+}: DocumentCardProps) {
   const url = fileUrl || (filePath ? getFileUrl(filePath) : "#");
   const lowerUrl = url.toLowerCase();
   const isImage = [".png", ".jpg", ".jpeg", ".webp", ".gif"].some((ext) => lowerUrl.includes(ext));
@@ -19,8 +30,13 @@ export function DocumentCard({ title, fileUrl, filePath, extra, className, showP
   return (
     <div
       className={`group flex items-center gap-3 rounded-md border bg-card p-3 cursor-pointer hover:border-primary/40 hover:shadow-sm transition-all ${className || ""}`}
-      onClick={() => url !== "#" && window.open(url, "_blank")}
+      onClick={() => openOnClick && url !== "#" && window.open(url, "_blank")}
     >
+      {leading && (
+        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+          {leading}
+        </div>
+      )}
       <div className="w-16 h-20 rounded bg-muted/70 border border-border flex items-center justify-center shrink-0 overflow-hidden">
         {showPreview && isImage ? (
           <img

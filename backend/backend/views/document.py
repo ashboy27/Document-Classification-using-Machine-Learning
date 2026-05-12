@@ -1,15 +1,18 @@
 import io
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.db import models
 from PIL import Image
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -51,10 +54,23 @@ ALLOWED_UPLOAD_SUFFIXES = {
     ".pdf",
 }
 
+
+class DocumentPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 1000
+
+    def get_page_size(self, request):
+        value = request.query_params.get(self.page_size_query_param)
+        if value in {"0", "all"}:
+            return None
+        return super().get_page_size(request)
+
 class DocumentViewSet(viewsets.ModelViewSet):
     serializer_class = DocumentSerializer
     parser_classes = [MultiPartParser, FormParser]
     permission_classes = [IsAuthenticated]
+    pagination_class = DocumentPagination
 
     def get_serializer_class(self):
         if self.action == "upload" and getattr(self, "swagger_fake_view", False):
@@ -67,6 +83,22 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False) or not self.request.user.is_authenticated:
             return Document.objects.none()
         return Document.objects.filter(user_id=self.request.user).order_by("-Timestamp")
+
+    def list(self, request, *args, **kwargs):
+        """
+        List documents with optional filters:
+        - `name`: substring match against title or filename
+        """
+        qs = self.get_queryset()
+
+        name = request.query_params.get("name")
+
+        if name:
+            qs = qs.filter(models.Q(title__icontains=name) | models.Q(file_path__icontains=name))
+
+        page = self.paginate_queryset(qs)
+        serializer = DocumentListSerializer(page, many=True, context={"request": request}) if page is not None else DocumentListSerializer(qs, many=True, context={"request": request})
+        return self.get_paginated_response(serializer.data) if page is not None else Response(serializer.data)
 
     def create(self, request, *args, **kwargs):
         uploaded_file = request.FILES.get("file")
@@ -296,55 +328,113 @@ class DocumentViewSet(viewsets.ModelViewSet):
             field_names=parsed_content.get("field_names"),
             identifier=parsed_content.get("identifier"),
         )
-        self._extract_and_store_faces(document, entry["full_path"])
-        self._extract_and_store_text_embeddings(document)
+        # Run face extraction and text embeddings in parallel to reduce wall time.
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            face_future = executor.submit(self._build_face_rows, document, entry["full_path"])
+            text_future = executor.submit(self._build_text_embedding_rows, document)
+            try:
+                face_rows = face_future.result()
+            except Exception:
+                logger.exception("[Persist] Face extraction task failed")
+                face_rows = []
+            try:
+                text_rows = text_future.result()
+            except Exception:
+                logger.exception("[Persist] Text embedding task failed")
+                text_rows = []
+
+        if face_rows:
+            FaceEmbedding.objects.bulk_create(face_rows)
+        if text_rows:
+            TextEmbedding.objects.bulk_create(text_rows)
         return document, None
 
 
-    def _extract_and_store_text_embeddings(self, document):
+
+    def _build_text_embedding_rows(self, document):
         """
-        Har document ki 2 type ki embedding store karo, raw and extracted, baad may change karna hoga isko
+        Build text embedding rows without touching the database.
         """
-        from ..agent.domain.text.text_embedder import embed_document_text
+        from ..agent.domain.text.text_embedder import embed_document_text, embed_field_names
         import json
 
-        raw_text = document.raw_text
-        if raw_text and raw_text.strip():
-            try:
-                raw_chunks = embed_document_text(raw_text, embedding_type="raw")
-                for chunk_data in raw_chunks:
-                    TextEmbedding.objects.create(
-                        document=document,
-                        chunk_text=chunk_data["chunk_text"],
-                        embedding=chunk_data["embedding"],
-                        embedding_type="raw",
-                    )
-            except Exception as e:
-                print(f"[TextEmbedding-raw] Failed for document {document.id}: {e}")
+        rows = []
 
-      
-        extracted = document.extracted_text
-        if extracted:
-            if isinstance(extracted, (dict, list)):
-                extracted_str = json.dumps(extracted, ensure_ascii=False)
-            else:
-                extracted_str = str(extracted)
-
-            if extracted_str.strip():
+        def _embed_raw():
+            raw_text = document.raw_text
+            if raw_text and raw_text.strip():
                 try:
-                    ext_chunks = embed_document_text(extracted_str, embedding_type="extracted")
-                    for chunk_data in ext_chunks:
-                        TextEmbedding.objects.create(
+                    raw_chunks = embed_document_text(raw_text, embedding_type="raw")
+                    return [
+                        TextEmbedding(
                             document=document,
                             chunk_text=chunk_data["chunk_text"],
                             embedding=chunk_data["embedding"],
-                            embedding_type="extracted",
+                            embedding_type="raw",
                         )
+                        for chunk_data in raw_chunks
+                    ]
                 except Exception as e:
-                    print(f"[TextEmbedding-extracted] Failed for document {document.id}: {e}")
+                    print(f"[TextEmbedding-raw] Failed for document {document.id}: {e}")
+            return []
 
-            
-    def _extract_and_store_faces(self, document, file_path):
+        def _embed_extracted():
+            extracted = document.extracted_text
+            if extracted:
+                if isinstance(extracted, (dict, list)):
+                    extracted_str = json.dumps(extracted, ensure_ascii=False)
+                else:
+                    extracted_str = str(extracted)
+
+                if extracted_str.strip():
+                    try:
+                        ext_chunks = embed_document_text(extracted_str, embedding_type="extracted")
+                        return [
+                            TextEmbedding(
+                                document=document,
+                                chunk_text=chunk_data["chunk_text"],
+                                embedding=chunk_data["embedding"],
+                                embedding_type="extracted",
+                            )
+                            for chunk_data in ext_chunks
+                        ]
+                    except Exception as e:
+                        print(f"[TextEmbedding-extracted] Failed for document {document.id}: {e}")
+            return []
+
+        def _embed_field():
+            extracted = document.extracted_text
+            field_names = document.field_names
+            if not field_names and isinstance(extracted, dict):
+                field_names = list(extracted.keys())
+
+            if field_names:
+                try:
+                    field_chunks = embed_field_names(field_names)
+                    return [
+                        TextEmbedding(
+                            document=document,
+                            chunk_text=chunk_data["chunk_text"],
+                            embedding=chunk_data["embedding"],
+                            embedding_type="field",
+                        )
+                        for chunk_data in field_chunks
+                    ]
+                except Exception as e:
+                    print(f"[TextEmbedding-field] Failed for document {document.id}: {e}")
+            return []
+
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            futures = [executor.submit(_embed_raw), executor.submit(_embed_extracted), executor.submit(_embed_field)]
+            for future in futures:
+                try:
+                    rows.extend(future.result())
+                except Exception:
+                    logger.exception("[TextEmbedding] Parallel task failed")
+
+        return rows
+
+    def _build_face_rows(self, document, file_path):
         from deepface import DeepFace
         from ..model_cache import MODELS
 
@@ -353,7 +443,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
         model = MODELS.get(model_name)
 
         if not model_name:
-            return
+            return []
 
         try:
             faces = DeepFace.extract_faces(
@@ -362,7 +452,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 enforce_detection=False,
             )
         except Exception:
-            return
+            return []
+
+        rows = []
 
         for face_data in faces:
             face_array = face_data.get("face")
@@ -404,11 +496,15 @@ class DocumentViewSet(viewsets.ModelViewSet):
             if not embedding:
                 continue
 
-            FaceEmbedding.objects.create(
-                document=document,
-                face_image=saved_face_path,
-                embedding=embedding,
+            rows.append(
+                FaceEmbedding(
+                    document=document,
+                    face_image=saved_face_path,
+                    embedding=embedding,
+                )
             )
+
+        return rows
 
     def _is_duplicate(self, user_id, new_document):
         """

@@ -114,8 +114,27 @@ export async function classifyDocuments(documentIds: number[]) {
   });
 }
 
-export async function getDocuments() {
-  return request("/api/documents/");
+export interface GetDocumentsParams {
+  name?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: T[];
+}
+
+export async function getDocuments(params: GetDocumentsParams = {}) {
+  const query = new URLSearchParams();
+  if (params.name) query.set("name", params.name);
+  if (typeof params.page === "number") query.set("page", String(params.page));
+  if (typeof params.page_size === "number") query.set("page_size", String(params.page_size));
+
+  const qs = query.toString();
+  return request(`/api/documents/${qs ? `?${qs}` : ""}`);
 }
 
 export async function saveClassifications(data: any) {

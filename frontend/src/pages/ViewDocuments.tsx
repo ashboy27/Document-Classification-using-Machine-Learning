@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { getDocuments, getDocumentClassifications, getClassificationOptions } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getDocuments, getDocumentClassifications, getClassificationOptions, GetDocumentsParams, PaginatedResponse } from "@/lib/api";
 import { DocumentCard } from "@/components/DocumentCard";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Loader2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search } from "lucide-react";
+import { toast } from "sonner";
 
 interface Doc {
   id: number;
@@ -15,26 +17,51 @@ interface Doc {
   uploaded_at?: string;
 }
 
+const PAGE_SIZE = 20;
+
 export default function ViewDocuments() {
   const [documents, setDocuments] = useState<Doc[]>([]);
   const [classifications, setClassifications] = useState<Record<number, string>>({});
   const [classOptions, setClassOptions] = useState<{ id: number; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingList, setLoadingList] = useState(false);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
+  const [page, setPage] = useState(1);
+
+  const buildParams = useCallback((): GetDocumentsParams => {
+    return { page_size: 0 };
+  }, []);
+
+  const fetchDocuments = useCallback(
+    async (params: GetDocumentsParams = {}) => {
+      setLoadingList(true);
+      try {
+        const docs = await getDocuments(params);
+        if (Array.isArray(docs)) {
+          setDocuments(docs);
+          setTotalCount(docs.length);
+          setHasNext(false);
+          setHasPrev(false);
+        } else {
+          const pageData = docs as PaginatedResponse<Doc>;
+          setDocuments(Array.isArray(pageData.results) ? pageData.results : []);
+          setTotalCount(typeof pageData.count === "number" ? pageData.count : 0);
+          setHasNext(Boolean(pageData.next));
+          setHasPrev(Boolean(pageData.previous));
+        }
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to load documents");
+      } finally {
+        setLoading(false);
+        setLoadingList(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
-
-    getDocuments()
-      .then((docs) => {
-        if (cancelled) return;
-        setDocuments(Array.isArray(docs) ? docs : []);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
 
     Promise.all([getDocumentClassifications(), getClassificationOptions()])
       .then(([cls, opts]) => {
@@ -55,11 +82,39 @@ export default function ViewDocuments() {
     };
   }, []);
 
-  const filtered = documents.filter((d) => {
-    const matchSearch = d.title.toLowerCase().includes(search.toLowerCase());
-    const matchClass = filterClass === "all" || classifications[d.id] === filterClass;
-    return matchSearch && matchClass;
-  });
+  useEffect(() => {
+    fetchDocuments(buildParams());
+  }, [buildParams, fetchDocuments]);
+
+  const filtered = useMemo(() => {
+    const nameFilter = search.trim().toLowerCase();
+    const classFilter = filterClass === "all" ? "" : filterClass.toLowerCase();
+    return documents.filter((d) => {
+      const matchName = !nameFilter || d.title.toLowerCase().includes(nameFilter);
+      const label = classifications[d.id] || "";
+      const matchClass = !classFilter || label.toLowerCase() === classFilter;
+      return matchName && matchClass;
+    });
+  }, [classifications, documents, filterClass, search]);
+
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
+    [filtered.length],
+  );
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paged = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
+
+  const handlePageChange = (nextPage: number) => {
+    const safePage = Math.max(1, nextPage);
+    setPage(safePage);
+  };
 
   if (loading) {
     return (
@@ -95,7 +150,7 @@ export default function ViewDocuments() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h2 className="text-xl font-bold">All Documents</h2>
-        <p className="text-sm text-muted-foreground">{documents.length} document(s) total</p>
+        <p className="text-sm text-muted-foreground">{filtered.length} document(s) total</p>
       </div>
 
       <div className="flex gap-3 flex-wrap">
@@ -104,7 +159,7 @@ export default function ViewDocuments() {
           <Input className="pl-9" placeholder="Search by name..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={filterClass} onValueChange={setFilterClass}>
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger className="w-[220px]">
             <SelectValue placeholder="All classifications" />
           </SelectTrigger>
           <SelectContent>
@@ -116,8 +171,22 @@ export default function ViewDocuments() {
         </Select>
       </div>
 
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted-foreground">
+          Page {page} of {totalPages}
+        </span>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => handlePageChange(page - 1)} disabled={page <= 1 || loadingList}>
+            Previous
+          </Button>
+          <Button variant="outline" onClick={() => handlePageChange(page + 1)} disabled={page >= totalPages || loadingList}>
+            Next
+          </Button>
+        </div>
+      </div>
+
       <div className="grid gap-2">
-        {filtered.map((doc) => (
+        {paged.map((doc) => (
           <DocumentCard
             key={doc.id}
             title={doc.title}

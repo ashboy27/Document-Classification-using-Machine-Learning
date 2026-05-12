@@ -68,6 +68,7 @@ class TextEmbedding(models.Model):
     EMBEDDING_TYPE_CHOICES = [
         ("raw", "Raw Text"),
         ("extracted", "Extracted Text"),
+        ("field", "Field Names"),
     ]
 
     id = models.UUIDField(

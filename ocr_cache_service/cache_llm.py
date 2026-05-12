@@ -40,7 +40,7 @@ def play_error_sound() -> None:
 # Configuration
 OCR_RESULTS_FOLDER = Path(__file__).parent / "ocr_results"
 LLM_RESULTS_FOLDER = Path(__file__).parent / "llm_results"
-WAIT_BETWEEN_FILES = 120  # seconds
+WAIT_BETWEEN_FILES = 10  # seconds
 
 GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
@@ -51,7 +51,8 @@ GROQ_TIMEOUT = float(os.getenv("GROQ_TIMEOUT", "60"))
 def _load_api_keys() -> list[str]:
     primary_key = os.getenv("GROQ_API_KEY")
     secondary_key = os.getenv("GROQ_API_KEY_1")
-    return [key for key in [primary_key, secondary_key] if key]
+    tertiary_key = os.getenv("GROQ_API_KEY_2")
+    return [key for key in [primary_key, secondary_key, tertiary_key] if key]
 
 
 API_KEYS = _load_api_keys()

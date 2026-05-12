@@ -35,11 +35,11 @@ def play_error_sound():
 
 
 # Configuration
-TEST_DOCUMENT_FOLDER = Path(__file__).parent.parent / "rotated"
+TEST_DOCUMENT_FOLDER = Path(__file__).parent.parent / "unlabelled"
 OCR_RESULTS_FOLDER = Path(__file__).parent / "ocr_results"
 OCR_SERVICE_URL = os.getenv("PADDLE_OCR_SERVICE_URL", "http://139.59.28.55:8000/ocr")
 OCR_TIMEOUT = float(os.getenv("PADDLE_OCR_SERVICE_TIMEOUT", "120"))
-WAIT_BETWEEN_FILES = 60  # seconds
+WAIT_BETWEEN_FILES = 10  # seconds
 
 # Create output folder
 OCR_RESULTS_FOLDER.mkdir(exist_ok=True)

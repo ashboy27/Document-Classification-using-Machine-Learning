@@ -72,6 +72,7 @@ class LLMClassifier:
         if not classification_prompt:
             classification_prompt = """
             Analyze the following document text and extract key information.
+            Infer what each document may be about as the text won't always be very clear.
             Identify ALL field names/labels present in the document.
             
             Return the results in JSON format with these fields:

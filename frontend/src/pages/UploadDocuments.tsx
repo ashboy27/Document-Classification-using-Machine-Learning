@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Upload, Plus, Trash2, Save, GripVertical, AlertCircle, CheckCircle, HelpCircle } from "lucide-react";
+import { Upload, Plus, Trash2, Save, GripVertical, AlertCircle, CheckCircle, HelpCircle, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const ALLOWED_UPLOAD_SUFFIXES = ".bmp,.dib,.jpeg,.jpg,.png,.webp,.pbm,.pgm,.ppm,.pnm,.sr,.ras,.tiff,.tif,.pdf,.json";
 
@@ -49,6 +51,9 @@ export default function UploadDocuments() {
   const [data, setData] = useState<ClassificationData | null>(null);
   const [errorDocs, setErrorDocs] = useState<ErrorDoc[]>([]);
   const [saving, setSaving] = useState(false);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [selectedDocs, setSelectedDocs] = useState<Set<number>>(new Set());
+  const [bulkTargetGroupId, setBulkTargetGroupId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -166,6 +171,52 @@ export default function UploadDocuments() {
       group[key] = value;
       return next;
     });
+  };
+
+  const toggleDocSelection = (docId: number) => {
+    setSelectedDocs((prev) => {
+      const next = new Set(prev);
+      if (next.has(docId)) {
+        next.delete(docId);
+      } else {
+        next.add(docId);
+      }
+      return next;
+    });
+  };
+
+  const handleBulkAssign = () => {
+    if (selectedDocs.size === 0 || !bulkTargetGroupId || !data) {
+      toast.error("Select documents and a target category first");
+      return;
+    }
+
+    const newData = JSON.parse(JSON.stringify(data)) as ClassificationData;
+    const [targetSection, targetGroupId] = bulkTargetGroupId.split("::");
+    const targetGroup = (newData as any)[targetSection][targetGroupId] as ClassificationGroup;
+
+    // Collect documents to move from Unknown
+    const docsToMove: DocFile[] = [];
+    Object.keys(newData.Unknown).forEach((groupId) => {
+      const group = newData.Unknown[groupId];
+      const remaining: DocFile[] = [];
+      group.Files.forEach((file) => {
+        if (selectedDocs.has(file.id)) {
+          docsToMove.push(file);
+        } else {
+          remaining.push(file);
+        }
+      });
+      group.Files = remaining;
+    });
+
+    // Add to target group
+    targetGroup.Files.push(...docsToMove);
+
+    setData(newData);
+    setSelectedDocs(new Set());
+    setBulkTargetGroupId(null);
+    toast.success(`Moved ${docsToMove.length} document(s)`);
   };
 
   const handleSave = async () => {
@@ -340,20 +391,31 @@ export default function UploadDocuments() {
                     {...provided.droppableProps}
                     className={`min-h-[48px] space-y-2 rounded-md p-2 transition-colors ${snapshot.isDraggingOver ? "bg-accent/50" : ""}`}
                   >
-                    {group.Files.map((file, idx) => (
-                      <Draggable key={`${file.id}`} draggableId={`doc-${file.id}`} index={idx}>
-                        {(prov, snap) => (
-                          <div ref={prov.innerRef} {...prov.draggableProps} className={`flex items-center gap-2 ${snap.isDragging ? "opacity-70" : ""}`}>
-                            <div {...prov.dragHandleProps} className="cursor-grab">
-                              <GripVertical className="h-4 w-4 text-muted-foreground" />
+                    {group.Files.map((file, idx) => {
+                      const isSelected = selectedDocs.has(file.id);
+                      return (
+                        <Draggable key={`${file.id}`} draggableId={`doc-${file.id}`} index={idx}>
+                          {(prov, snap) => (
+                            <div ref={prov.innerRef} {...prov.draggableProps} className={`flex items-center gap-2 ${snap.isDragging ? "opacity-70" : ""}`}>
+                              {multiSelectMode && isUnknown ? (
+                                <Checkbox
+                                  checked={isSelected}
+                                  onCheckedChange={() => toggleDocSelection(file.id)}
+                                  className="cursor-pointer"
+                                />
+                              ) : (
+                                <div {...prov.dragHandleProps} className="cursor-grab">
+                                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                                </div>
+                              )}
+                              <div className="flex-1">
+                                <DocumentCard title={file.title} fileUrl={file.file_url} filePath={file.file_path} />
+                              </div>
                             </div>
-                            <div className="flex-1">
-                              <DocumentCard title={file.title} fileUrl={file.file_url} filePath={file.file_path} />
-                            </div>
-                          </div>
-                        )}
-                      </Draggable>
-                    ))}
+                          )}
+                        </Draggable>
+                      );
+                    })}
                     {provided.placeholder}
                     {group.Files.length === 0 && (
                       <p className="text-xs text-muted-foreground text-center py-3">Drop documents here</p>
@@ -376,9 +438,54 @@ export default function UploadDocuments() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold">Review Classifications</h2>
-          <p className="text-sm text-muted-foreground">Drag and drop documents between groups, then save</p>
+          <p className="text-sm text-muted-foreground">
+            {multiSelectMode ? "Select documents to bulk assign to a category" : "Drag and drop documents between groups, then save"}
+          </p>
         </div>
         <div className="flex gap-2">
+          {multiSelectMode && selectedDocs.size > 0 && (
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">{selectedDocs.size} selected</Badge>
+              <Select value={bulkTargetGroupId || ""} onValueChange={setBulkTargetGroupId}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="Select target category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(data?.Unknown || {}).map(([id, group]) => (
+                    <SelectItem key={`unknown-${id}`} value={`Unknown::${id}`}>
+                      {group.Name || `Unknown ${id}`}
+                    </SelectItem>
+                  ))}
+                  {Object.entries(data?.Known || {}).map(([id, group]) => (
+                    <SelectItem key={`known-${id}`} value={`Known::${id}`}>
+                      {group.Name || `Known ${id}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button onClick={handleBulkAssign} size="sm">
+                Assign
+              </Button>
+            </div>
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button 
+                variant={multiSelectMode ? "default" : "outline"} 
+                size="icon"
+                onClick={() => {
+                  setMultiSelectMode(!multiSelectMode);
+                  setSelectedDocs(new Set());
+                  setBulkTargetGroupId(null);
+                }}
+              >
+                <Check className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {multiSelectMode ? "Exit multi-select" : "Enable multi-select"}
+            </TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="outline" size="icon" onClick={handleAddClassification}>

@@ -5,6 +5,11 @@ Uses HDBSCAN to cluster documents based on their text embeddings.
 import numpy as np
 from sklearn.cluster import HDBSCAN
 
+try:
+    import umap
+except Exception:
+    umap = None
+
 
 def get_document_embeddings(document_ids, TextEmbedding, embedding_type="field"):
     """
@@ -67,12 +72,35 @@ def cluster_documents(document_ids, TextEmbedding, min_cluster_size=2, min_sampl
     norms[norms == 0] = 1
     X_norm = X / norms
 
+    X_norm = np.asarray(X_norm, dtype=float)
+    if X_norm.ndim != 2:
+        X_norm = np.vstack(X_norm)
+
+    X_reduced = X_norm
+    if umap is not None and X_norm.shape[0] > 2:
+        n_neighbors = min(300, X_norm.shape[0] - 1)
+        n_neighbors = max(2, n_neighbors)
+        n_components = min(10, X_norm.shape[1], X_norm.shape[0] - 1)
+        n_components = max(2, n_components)
+        reducer = umap.UMAP(
+            n_components=10,
+            n_neighbors=250,
+            min_dist=0.0,
+            metric="cosine",
+            random_state=42,
+        )
+        X_reduced = reducer.fit_transform(X_norm)
+
+    min_cluster_size = 10
+
     clusterer = HDBSCAN(
-        min_cluster_size=min_cluster_size,
+        min_cluster_size=20,
         min_samples=min_samples,
+        cluster_selection_epsilon=0.0,
+        cluster_selection_method="eom",
         metric="euclidean",
     )
-    labels = clusterer.fit_predict(X_norm)
+    labels = clusterer.fit_predict(X_reduced)
 
     result = dict(zip(ordered_ids, labels.tolist()))
     for did in missing_ids:

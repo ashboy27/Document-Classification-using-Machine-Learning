@@ -127,6 +127,12 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
+export interface ClassificationOption {
+  id: number;
+  name: string;
+  description?: string | null;
+}
+
 export async function getDocuments(params: GetDocumentsParams = {}) {
   const query = new URLSearchParams();
   if (params.name) query.set("name", params.name);
@@ -146,7 +152,7 @@ export async function saveClassifications(data: any) {
 }
 
 // Classifications
-export async function getClassificationOptions() {
+export async function getClassificationOptions(): Promise<ClassificationOption[]> {
   return request("/api/classification-options/");
 }
 

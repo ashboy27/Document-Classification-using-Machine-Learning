@@ -1,4 +1,4 @@
-import { Upload, FileText, Eye, Settings, Search, ScanFace, LogOut } from "lucide-react";
+import { Upload, FileText, Eye, Search, ScanFace, LogOut } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 const navItems = [
   { title: "Upload Documents", url: "/upload", icon: Upload },
   { title: "View Documents", url: "/documents", icon: Eye },
-  { title: "Required Fields", url: "/required-fields", icon: Settings },
   { title: "Search by Text", url: "/search-text", icon: Search },
   { title: "Search by Face", url: "/search-face", icon: ScanFace },
 ];

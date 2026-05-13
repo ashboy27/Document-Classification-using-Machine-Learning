@@ -7,7 +7,9 @@ from uuid import uuid4
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models
+from django.db.models import OuterRef, Subquery
 from PIL import Image
+from PIL import UnidentifiedImageError
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status, viewsets
@@ -82,7 +84,15 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False) or not self.request.user.is_authenticated:
             return Document.objects.none()
-        return Document.objects.filter(user_id=self.request.user).order_by("-Timestamp")
+        classification_name_subquery = DocumentClassification.objects.filter(
+            document_id=OuterRef("pk"),
+            user_id=self.request.user,
+        ).values("classification_option_id__name")[:1]
+        return (
+            Document.objects.filter(user_id=self.request.user)
+            .annotate(classification_name=Subquery(classification_name_subquery))
+            .order_by("-Timestamp")
+        )
 
     def list(self, request, *args, **kwargs):
         """
@@ -104,18 +114,16 @@ class DocumentViewSet(viewsets.ModelViewSet):
         uploaded_file = request.FILES.get("file")
         if not uploaded_file:
             return Response({"detail": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
-        if not self._is_allowed_upload_file(uploaded_file.name):
+        prepared_file, file_error = self._prepare_upload_file(uploaded_file)
+        if file_error:
             return Response(
                 {
-                    "detail": (
-                        "Unsupported file type. Allowed types are: "
-                        "bmp, dib, jpeg, jpg, png, webp, pbm, pgm, ppm, pnm, sr, ras, tiff, tif, pdf."
-                    )
+                    "detail": file_error,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        file_entries = self._build_file_entries(request, [uploaded_file])
+        file_entries = self._build_file_entries(request, [prepared_file])
         parsed_map = self._run_remote_ocr_and_classify(file_entries)
         document, error_doc = self._persist_document(request, file_entries[0], parsed_map)
         if error_doc:
@@ -168,20 +176,24 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if not files:
             return Response({"detail": "No files provided."}, status=status.HTTP_400_BAD_REQUEST)
 
-        invalid_files = [file.name for file in files if not self._is_allowed_upload_file(file.name)]
+        prepared_files = []
+        invalid_files = []
+        for file in files:
+            prepared_file, file_error = self._prepare_upload_file(file)
+            if file_error:
+                invalid_files.append({"name": file.name, "error": file_error})
+            else:
+                prepared_files.append(prepared_file)
         if invalid_files:
             return Response(
                 {
-                    "detail": (
-                        "Unsupported file type. Allowed types are: "
-                        "bmp, dib, jpeg, jpg, png, webp, pbm, pgm, ppm, pnm, sr, ras, tiff, tif, pdf."
-                    ),
+                    "detail": "One or more files failed validation.",
                     "invalid_files": invalid_files,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        file_entries = self._build_file_entries(request, files)
+        file_entries = self._build_file_entries(request, prepared_files)
         parsed_map = self._run_remote_ocr_and_classify(file_entries)
 
         created_documents = []
@@ -256,6 +268,123 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def _is_allowed_upload_file(self, filename):
         _, ext = os.path.splitext(filename or "")
         return ext.lower() in ALLOWED_UPLOAD_SUFFIXES
+
+    def _prepare_upload_file(self, uploaded_file):
+        if not self._is_allowed_upload_file(uploaded_file.name):
+            return None, (
+                "Unsupported file type. Allowed types are: "
+                "bmp, dib, jpeg, jpg, png, webp, pbm, pgm, ppm, pnm, sr, ras, tiff, tif, pdf."
+            )
+
+        _, ext = os.path.splitext(uploaded_file.name or "")
+        ext = ext.lower()
+
+        if ext == ".pdf":
+            return uploaded_file, None
+
+        if ext == ".json":
+            return uploaded_file, None
+
+        try:
+            current_pos = uploaded_file.tell()
+        except Exception:
+            current_pos = None
+
+        try:
+            uploaded_file.seek(0)
+            compressed_file = self._compress_image_upload(uploaded_file)
+            if compressed_file is None:
+                return None, f"{uploaded_file.name} could not be compressed for upload."
+            return compressed_file, None
+        except (UnidentifiedImageError, OSError, ValueError) as exc:
+            return None, f"{uploaded_file.name} could not be processed as an image: {str(exc)}"
+        finally:
+            try:
+                uploaded_file.seek(current_pos or 0)
+            except Exception:
+                pass
+
+    def _compress_image_upload(self, uploaded_file):
+        max_dimension = 1500
+        max_size_bytes = 300 * 1024
+
+        with Image.open(uploaded_file) as image:
+            original_width, original_height = image.size
+            original_size = getattr(uploaded_file, "size", None)
+            if original_size and original_size > max_size_bytes:
+                logger.info(
+                    "[UploadCompression] %s exceeds size rule: %s bytes > %s bytes",
+                    uploaded_file.name,
+                    original_size,
+                    max_size_bytes,
+                )
+            if max(original_width, original_height) > max_dimension:
+                logger.info(
+                    "[UploadCompression] %s exceeds dimension rule: %sx%s > %s px max edge",
+                    uploaded_file.name,
+                    original_width,
+                    original_height,
+                    max_dimension,
+                )
+
+            base_image = image.copy()
+            base_image.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+            logger.info(
+                "[UploadCompression] %s thumbnail result: %sx%s",
+                uploaded_file.name,
+                base_image.width,
+                base_image.height,
+            )
+
+            if base_image.mode in {"RGBA", "LA", "P"}:
+                rgba_image = base_image.convert("RGBA")
+                background = Image.new("RGB", rgba_image.size, (255, 255, 255))
+                background.paste(rgba_image, mask=rgba_image.split()[-1])
+                base_image = background
+            elif base_image.mode != "RGB":
+                base_image = base_image.convert("RGB")
+
+            scale_factors = [1.0, 0.9, 0.8, 0.7, 0.6]
+            quality_levels = [90, 80, 70, 60, 50, 40, 30, 20, 10]
+
+            for scale in scale_factors:
+                candidate = base_image
+                if scale < 1.0:
+                    width = max(1, int(candidate.width * scale))
+                    height = max(1, int(candidate.height * scale))
+                    candidate = candidate.resize((width, height), Image.Resampling.LANCZOS)
+                    logger.info(
+                        "[UploadCompression] %s scaled to %sx%s (scale=%.2f)",
+                        uploaded_file.name,
+                        candidate.width,
+                        candidate.height,
+                        scale,
+                    )
+
+                for quality in quality_levels:
+                    buffer = io.BytesIO()
+                    candidate.save(buffer, format="JPEG", quality=quality, optimize=True, progressive=True)
+                    if buffer.tell() <= max_size_bytes:
+                        base_name, _ = os.path.splitext(os.path.basename(uploaded_file.name or "upload.jpg"))
+                        compressed_name = f"{base_name}.jpg"
+                        logger.info(
+                            "[UploadCompression] %s compressed successfully: %sx%s, quality=%s, size=%s bytes",
+                            uploaded_file.name,
+                            candidate.width,
+                            candidate.height,
+                            quality,
+                            buffer.tell(),
+                        )
+                        buffer.seek(0)
+                        return ContentFile(buffer.read(), name=compressed_name)
+
+                logger.info(
+                    "[UploadCompression] %s did not fit at scale %.2f after trying all quality levels",
+                    uploaded_file.name,
+                    scale,
+                )
+
+            return None
 
     def _run_remote_ocr_and_classify(self, file_entries):
         ocr_entries = [

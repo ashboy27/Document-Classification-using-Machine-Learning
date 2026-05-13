@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getDocuments, getDocumentClassifications, getClassificationOptions, GetDocumentsParams, PaginatedResponse } from "@/lib/api";
+import { getDocuments, getClassificationOptions, GetDocumentsParams, PaginatedResponse } from "@/lib/api";
 import { DocumentCard } from "@/components/DocumentCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,13 @@ interface Doc {
   file_url?: string;
   file_path?: string;
   uploaded_at?: string;
+  classification_name?: string | null;
 }
 
 const PAGE_SIZE = 20;
 
 export default function ViewDocuments() {
   const [documents, setDocuments] = useState<Doc[]>([]);
-  const [classifications, setClassifications] = useState<Record<number, string>>({});
   const [classOptions, setClassOptions] = useState<{ id: number; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingList, setLoadingList] = useState(false);
@@ -61,25 +61,11 @@ export default function ViewDocuments() {
   );
 
   useEffect(() => {
-    let cancelled = false;
-
-    Promise.all([getDocumentClassifications(), getClassificationOptions()])
-      .then(([cls, opts]) => {
-        if (cancelled) return;
-        if (Array.isArray(cls)) {
-          const map: Record<number, string> = {};
-          cls.forEach((c: any) => {
-            if (c.document_id && c.classification_name) map[c.document_id] = c.classification_name;
-          });
-          setClassifications(map);
-        }
+    getClassificationOptions()
+      .then((opts) => {
         if (Array.isArray(opts)) setClassOptions(opts);
       })
       .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
@@ -91,11 +77,11 @@ export default function ViewDocuments() {
     const classFilter = filterClass === "all" ? "" : filterClass.toLowerCase();
     return documents.filter((d) => {
       const matchName = !nameFilter || d.title.toLowerCase().includes(nameFilter);
-      const label = classifications[d.id] || "";
+      const label = d.classification_name || "";
       const matchClass = !classFilter || label.toLowerCase() === classFilter;
       return matchName && matchClass;
     });
-  }, [classifications, documents, filterClass, search]);
+  }, [documents, filterClass, search]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
@@ -194,7 +180,7 @@ export default function ViewDocuments() {
             filePath={doc.file_path}
             extra={
               <div className="flex items-center gap-2 mt-1">
-                {classifications[doc.id] && <Badge variant="secondary" className="text-xs">{classifications[doc.id]}</Badge>}
+                {doc.classification_name && <Badge variant="secondary" className="text-xs">{doc.classification_name}</Badge>}
                 {doc.uploaded_at && <span className="text-xs text-muted-foreground">{new Date(doc.uploaded_at).toLocaleDateString()}</span>}
               </div>
             }

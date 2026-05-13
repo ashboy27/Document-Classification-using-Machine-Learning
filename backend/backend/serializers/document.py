@@ -24,10 +24,11 @@ class DocumentSerializer(serializers.ModelSerializer):
 class DocumentListSerializer(serializers.ModelSerializer):
     file_url = serializers.SerializerMethodField()
     uploaded_at = serializers.DateTimeField(source="Timestamp", read_only=True)
+    classification_name = serializers.CharField(read_only=True, required=False, allow_null=True)
 
     class Meta:
         model = Document
-        fields = ["id", "title", "file_path", "file_url", "uploaded_at"]
+        fields = ["id", "title", "file_path", "file_url", "uploaded_at", "classification_name"]
 
     def get_file_url(self, obj):
         request = self.context.get("request")

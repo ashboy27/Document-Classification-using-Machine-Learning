@@ -28,4 +28,5 @@ router.register("search", SearchViewSet, basename="search")
 
 urlpatterns = [
     path("", include(router.urls)),
+    
 ]

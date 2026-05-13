@@ -184,6 +184,7 @@ class SearchViewSet(viewsets.ViewSet):
                 document_classifications,
                 classification_options,
                 FaceEmbedding,
+                user=request.user,
                 original_filename=original_filename,
             )
         finally:

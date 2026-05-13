@@ -566,6 +566,16 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def _build_face_rows(self, document, file_path):
         from deepface import DeepFace
         from ..model_cache import MODELS
+        import numpy as np
+        from pathlib import Path
+
+        def to_uint8_image(face_array: np.ndarray) -> np.ndarray:
+            """Convert face array (float 0-1 or uint8) to proper uint8 format."""
+            arr = np.asarray(face_array)
+            if arr.dtype.kind == "f" and arr.size > 0 and arr.max() <= 1.0:
+                arr = arr * 255.0
+            arr = np.clip(arr, 0, 255).astype("uint8")
+            return arr
 
         model_name = os.getenv("DEEPFACE_MODEL")
         detector_backend = os.getenv("DEEPFACE_DETECTOR_BACKEND", "opencv")
@@ -574,24 +584,71 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if not model_name:
             return []
 
-        try:
-            faces = DeepFace.extract_faces(
-                img_path=file_path,
-                detector_backend=detector_backend,
-                enforce_detection=False,
-            )
-        except Exception:
-            return []
+        # Prepare face sources: for PDFs convert pages to images, for images use directly
+        faces_sources = []
+        suffix = Path(file_path).suffix.lower()
+
+        if suffix == ".pdf":
+            try:
+                from pdf2image import convert_from_path
+                pages = convert_from_path(file_path)
+                for page in pages:
+                    faces_sources.append(np.array(page))
+            except Exception:
+                return []
+        else:
+            faces_sources.append(file_path)
+
+        # Extract faces from all sources
+        all_faces = []  # list of tuples (face_data, src_shape)
+        for src in faces_sources:
+            try:
+                faces = DeepFace.extract_faces(
+                    img_path=src,
+                    detector_backend=detector_backend,
+                    enforce_detection=False,
+                )
+            except Exception:
+                continue
+
+            # Get source shape for sanity checks
+            src_shape = None
+            try:
+                if isinstance(src, np.ndarray):
+                    src_shape = src.shape
+                else:
+                    with Image.open(src) as pil_img:
+                        pil_img = pil_img.convert("RGB")
+                        arr = np.asarray(pil_img)
+                        src_shape = arr.shape
+            except Exception:
+                pass
+
+            for f in faces:
+                all_faces.append((f, src_shape))
 
         rows = []
 
-        for face_data in faces:
+        for face_data, src_shape in all_faces:
             face_array = face_data.get("face")
             if face_array is None:
                 continue
 
+            # Skip if this is the full image (no actual face detected)
             try:
-                image = Image.fromarray(face_array.astype("uint8"))
+                fa = np.asarray(face_array)
+                if src_shape is not None:
+                    fa_h, fa_w = fa.shape[0], fa.shape[1]
+                    src_h, src_w = src_shape[0], src_shape[1]
+                    # If face crop equals source or covers >90%, skip
+                    if (fa_h == src_h and fa_w == src_w) or (fa_h * fa_w) / (src_h * src_w) > 0.9:
+                        continue
+            except Exception:
+                pass
+
+            try:
+                face_uint8 = to_uint8_image(face_array)
+                image = Image.fromarray(face_uint8)
             except Exception:
                 continue
 
@@ -599,7 +656,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
             image.save(buffer, format="JPEG")
             buffer.seek(0)
             filename = f"faces/{document.id}/{uuid4().hex}.jpg"
-            saved_face_path = default_storage.save(filename, ContentFile(buffer.read()))
+            try:
+                saved_face_path = default_storage.save(filename, ContentFile(buffer.read()))
+            except Exception:
+                continue
 
             represent_kwargs = {
                 "img_path": face_array,

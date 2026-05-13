@@ -28,37 +28,32 @@ export default function ViewDocuments() {
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
   const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState("date-desc");
 
   const buildParams = useCallback((): GetDocumentsParams => {
     return { page_size: 0 };
   }, []);
 
   const fetchDocuments = useCallback(
-    async (params: GetDocumentsParams = {}) => {
-      setLoadingList(true);
-      try {
-        const docs = await getDocuments(params);
-        if (Array.isArray(docs)) {
-          setDocuments(docs);
-          setTotalCount(docs.length);
-          setHasNext(false);
-          setHasPrev(false);
-        } else {
-          const pageData = docs as PaginatedResponse<Doc>;
-          setDocuments(Array.isArray(pageData.results) ? pageData.results : []);
-          setTotalCount(typeof pageData.count === "number" ? pageData.count : 0);
-          setHasNext(Boolean(pageData.next));
-          setHasPrev(Boolean(pageData.previous));
-        }
-      } catch (err: any) {
-        toast.error(err?.message || "Failed to load documents");
-      } finally {
-        setLoading(false);
-        setLoadingList(false);
+  async (params: GetDocumentsParams = {}) => {
+    setLoadingList(true);
+    try {
+      const docs = await getDocuments(params);
+      if (Array.isArray(docs)) {
+        setDocuments(docs);
+      } else {
+        const pageData = docs as PaginatedResponse<Doc>;
+        setDocuments(Array.isArray(pageData.results) ? pageData.results : []);
       }
-    },
-    [],
-  );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load documents");
+    } finally {
+      setLoading(false);
+      setLoadingList(false);
+    }
+  },
+  [],
+);
 
   useEffect(() => {
     getClassificationOptions()
@@ -75,13 +70,33 @@ export default function ViewDocuments() {
   const filtered = useMemo(() => {
     const nameFilter = search.trim().toLowerCase();
     const classFilter = filterClass === "all" ? "" : filterClass.toLowerCase();
-    return documents.filter((d) => {
+    let result = documents.filter((d) => {
       const matchName = !nameFilter || d.title.toLowerCase().includes(nameFilter);
       const label = d.classification_name || "";
       const matchClass = !classFilter || label.toLowerCase() === classFilter;
       return matchName && matchClass;
     });
-  }, [documents, filterClass, search]);
+
+    // Apply sorting
+    const sorted = [...result];
+    switch (sortBy) {
+      case "date-asc":
+        sorted.sort((a, b) => new Date(a.uploaded_at || 0).getTime() - new Date(b.uploaded_at || 0).getTime());
+        break;
+      case "date-desc":
+        sorted.sort((a, b) => new Date(b.uploaded_at || 0).getTime() - new Date(a.uploaded_at || 0).getTime());
+        break;
+      case "name-asc":
+        sorted.sort((a, b) => a.title.localeCompare(b.title));
+        break;
+      case "name-desc":
+        sorted.sort((a, b) => b.title.localeCompare(a.title));
+        break;
+      default:
+        break;
+    }
+    return sorted;
+  }, [documents, filterClass, search, sortBy]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
@@ -153,6 +168,17 @@ export default function ViewDocuments() {
             {classOptions.map((o) => (
               <SelectItem key={o.id} value={o.name}>{o.name}</SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Sort by" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date-desc">Newest First</SelectItem>
+            <SelectItem value="date-asc">Oldest First</SelectItem>
+            <SelectItem value="name-asc">Name (A-Z)</SelectItem>
+            <SelectItem value="name-desc">Name (Z-A)</SelectItem>
           </SelectContent>
         </Select>
       </div>

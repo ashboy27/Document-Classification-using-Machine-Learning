@@ -6,7 +6,7 @@ This is a Final Year Project at FAST NUCES Karachi.
 
 ## Dataset
 
-The system was tested on 4,500 documents:
+The system was initally run on 4,500 documents for clustering:
 
 - 1362 resumes
 - 1686 CNICs
@@ -14,7 +14,7 @@ The system was tested on 4,500 documents:
 - 259 Pakistani passports
 - 363 driving licences
 
-The dataset contains personal information and is not part of this repository.
+The dataset contains personal information and is not part of this repository. For later matches, further new documents were used as later stage used semantic matching instead of clustering.
 
 ## Architecture
 

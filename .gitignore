@@ -1,52 +1,63 @@
-# Environment variables
-
-# Directories
-/images
-/backup
-user_files/
-
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-.venv/
 *.egg-info/
 dist/
 build/
+.pytest_cache/
+.coverage
+htmlcov/
+.python-version
+
+# Virtual environments
+.venv/
+venv/
+env/
 
 # Django
 *.log
-*.pot
-*.pyc
 db.sqlite3
-db.sqlite3-journal
+*.sqlite3
 /media
+backend/media/
 /staticfiles
 
-# Frontend (React/Node.js)
-frontend/node_modules/
-frontend/build/
-frontend/dist/
-frontend/.pnp/
-frontend/.pnp.js
-frontend/coverage/
-frontend/.env.local
-frontend/.env.development.local
-frontend/.env.test.local
-frontend/.env.production.local
-frontend/npm-debug.log*
-frontend/yarn-debug.log*
-frontend/yarn-error.log*
+# Secrets / environment (keep the .env.example templates)
+.env
+*.env
+.env.local
+.env.*.local
 
-# IDEs
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/package-lock.json
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editors / OS
 .idea/
-*.swp
-*.swo
-*~
+.vscode/*
+!.vscode/extensions.json
 .DS_Store
-config.bat
-node_modules
+Thumbs.db
+*.swp
+*.suo
+
+# Datasets, samples and generated data -- never commit these
+data/
+data_folder/
+unlabelled/
+test_document*/
+test_images/
+backend/test_images/
+cluster_plots/
+rotated/
+paddle_separate/
+*.zip
+ocr_cache_service/llm_results/
+ocr_cache_service/ocr_results/

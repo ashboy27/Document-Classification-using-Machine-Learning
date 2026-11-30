@@ -1,0 +1,1558 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Backend API",
+    "description": "API documentation",
+    "version": "v1"
+  },
+  "host": "localhost:8000",
+  "schemes": [
+    "http"
+  ],
+  "basePath": "/api",
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "securityDefinitions": {
+    "Basic": {
+      "type": "basic"
+    }
+  },
+  "security": [
+    {
+      "Basic": []
+    }
+  ],
+  "paths": {
+    "/classification-options/": {
+      "get": {
+        "operationId": "classification-options_list",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ClassificationOption"
+              }
+            }
+          }
+        },
+        "tags": [
+          "classification-options"
+        ]
+      },
+      "post": {
+        "operationId": "classification-options_create",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        },
+        "tags": [
+          "classification-options"
+        ]
+      },
+      "parameters": []
+    },
+    "/classification-options/{id}/": {
+      "get": {
+        "operationId": "classification-options_read",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        },
+        "tags": [
+          "classification-options"
+        ]
+      },
+      "put": {
+        "operationId": "classification-options_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        },
+        "tags": [
+          "classification-options"
+        ]
+      },
+      "patch": {
+        "operationId": "classification-options_partial_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ClassificationOption"
+            }
+          }
+        },
+        "tags": [
+          "classification-options"
+        ]
+      },
+      "delete": {
+        "operationId": "classification-options_delete",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "classification-options"
+        ]
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ]
+    },
+    "/document-classifications/": {
+      "get": {
+        "operationId": "document-classifications_list",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DocumentClassification"
+              }
+            }
+          }
+        },
+        "tags": [
+          "document-classifications"
+        ]
+      },
+      "post": {
+        "operationId": "document-classifications_create",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        },
+        "tags": [
+          "document-classifications"
+        ]
+      },
+      "parameters": []
+    },
+    "/document-classifications/{id}/": {
+      "get": {
+        "operationId": "document-classifications_read",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        },
+        "tags": [
+          "document-classifications"
+        ]
+      },
+      "put": {
+        "operationId": "document-classifications_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        },
+        "tags": [
+          "document-classifications"
+        ]
+      },
+      "patch": {
+        "operationId": "document-classifications_partial_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/DocumentClassification"
+            }
+          }
+        },
+        "tags": [
+          "document-classifications"
+        ]
+      },
+      "delete": {
+        "operationId": "document-classifications_delete",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "document-classifications"
+        ]
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ]
+    },
+    "/documents/": {
+      "get": {
+        "operationId": "documents_list",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Document"
+              }
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "documents_create",
+        "description": "",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "required": false,
+            "type": "file"
+          },
+          {
+            "name": "raw_text",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "title",
+            "in": "formData",
+            "required": true,
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          {
+            "name": "extracted_text",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "field_names",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "identifier",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "maxLength": 255,
+            "x-nullable": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/Document"
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "parameters": []
+    },
+    "/documents/save-classifications/": {
+      "post": {
+        "operationId": "documents_save_classifications",
+        "summary": "Save user-edited classifications from frontend.",
+        "description": "Request body should contain:\n- Duplicates: ignored\n- Known: {classification_id: {Name, Description, Files: [{id, file_path, title}]}}\n- Unknown: {index: {Name, Description, Files: [{id, file_path, title}]}}",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "Duplicates": {
+                  "description": "Duplicate documents (ignored during save)",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "file_url": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "Known": {
+                  "description": "Known classifications with existing classification IDs as keys",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "Name": {
+                        "description": "Classification name",
+                        "type": "string"
+                      },
+                      "Description": {
+                        "description": "Classification description",
+                        "type": "string"
+                      },
+                      "Files": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "description": "Document ID",
+                              "type": "integer"
+                            },
+                            "file_path": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "Unknown": {
+                  "description": "New classifications to be created",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "Name": {
+                        "description": "Classification name",
+                        "type": "string"
+                      },
+                      "Description": {
+                        "description": "Classification description",
+                        "type": "string"
+                      },
+                      "Files": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "description": "Document ID",
+                              "type": "integer"
+                            },
+                            "file_path": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "Duplicates": {
+                  "61": {
+                    "id": 61,
+                    "file_url": "http://127.0.0.1:8000/media/documents/1/doc.pdf",
+                    "title": "2026-ICPC Asia Topi Preliminary PC-MEDAL - Copy.pdf"
+                  }
+                },
+                "Known": {
+                  "1": {
+                    "Name": "Cnic",
+                    "Description": "ASDF",
+                    "PrimaryField": "roll_no",
+                    "Files": [
+                      {
+                        "id": 61,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-MEDAL - Copy_PRTdJd4.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-MEDAL - Copy.pdf"
+                      },
+                      {
+                        "id": 64,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-MEDAL_B46bkWs.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-MEDAL.pdf"
+                      },
+                      {
+                        "id": 65,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-REGIONAL_CHAMPION_e4yArb2.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-REGIONAL_CHAMPION.pdf"
+                      }
+                    ]
+                  }
+                },
+                "Unknown": {
+                  "1": {
+                    "Name": "Sensitive Docs",
+                    "Description": "Contains SSN",
+                    "PrimaryField": "ssn",
+                    "Files": [
+                      {
+                        "id": 62,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-PLACE_4VMDmpp.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-PLACE.pdf"
+                      }
+                    ]
+                  },
+                  "2": {
+                    "Name": "Unclassified",
+                    "Description": "Needs Review",
+                    "Files": [
+                      {
+                        "id": 63,
+                        "file_path": "documents/1/email_J7SStHT.pdf",
+                        "title": "email.pdf"
+                      },
+                      {
+                        "id": 66,
+                        "file_path": "documents/1/Topi Proposal (1)_ycOwT7L.pdf",
+                        "title": "Topi Proposal (1).pdf"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "Duplicates": {
+                  "description": "Duplicate documents (ignored during save)",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "file_url": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "Known": {
+                  "description": "Known classifications with existing classification IDs as keys",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "Name": {
+                        "description": "Classification name",
+                        "type": "string"
+                      },
+                      "Description": {
+                        "description": "Classification description",
+                        "type": "string"
+                      },
+                      "Files": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "description": "Document ID",
+                              "type": "integer"
+                            },
+                            "file_path": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "Unknown": {
+                  "description": "New classifications to be created",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "Name": {
+                        "description": "Classification name",
+                        "type": "string"
+                      },
+                      "Description": {
+                        "description": "Classification description",
+                        "type": "string"
+                      },
+                      "Files": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "description": "Document ID",
+                              "type": "integer"
+                            },
+                            "file_path": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "Duplicates": {
+                  "61": {
+                    "id": 61,
+                    "file_url": "http://127.0.0.1:8000/media/documents/1/doc.pdf",
+                    "title": "2026-ICPC Asia Topi Preliminary PC-MEDAL - Copy.pdf"
+                  }
+                },
+                "Known": {
+                  "1": {
+                    "Name": "Cnic",
+                    "Description": "ASDF",
+                    "PrimaryField": "roll_no",
+                    "Files": [
+                      {
+                        "id": 61,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-MEDAL - Copy_PRTdJd4.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-MEDAL - Copy.pdf"
+                      },
+                      {
+                        "id": 64,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-MEDAL_B46bkWs.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-MEDAL.pdf"
+                      },
+                      {
+                        "id": 65,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-REGIONAL_CHAMPION_e4yArb2.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-REGIONAL_CHAMPION.pdf"
+                      }
+                    ]
+                  }
+                },
+                "Unknown": {
+                  "1": {
+                    "Name": "Sensitive Docs",
+                    "Description": "Contains SSN",
+                    "PrimaryField": "ssn",
+                    "Files": [
+                      {
+                        "id": 62,
+                        "file_path": "documents/1/2026-ICPC Asia Topi Preliminary PC-PLACE_4VMDmpp.pdf",
+                        "title": "2026-ICPC Asia Topi Preliminary PC-PLACE.pdf"
+                      }
+                    ]
+                  },
+                  "2": {
+                    "Name": "Unclassified",
+                    "Description": "Needs Review",
+                    "Files": [
+                      {
+                        "id": 63,
+                        "file_path": "documents/1/email_J7SStHT.pdf",
+                        "title": "email.pdf"
+                      },
+                      {
+                        "id": 66,
+                        "file_path": "documents/1/Topi Proposal (1)_ycOwT7L.pdf",
+                        "title": "Topi Proposal (1).pdf"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "documents"
+        ]
+      },
+      "parameters": []
+    },
+    "/documents/upload/": {
+      "get": {
+        "operationId": "documents_upload_read",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DocumentUploadSwagger"
+              }
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "documents_upload_create",
+        "description": "",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "formData",
+            "description": "Optional title for single upload",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "file",
+            "in": "formData",
+            "description": "Single file upload",
+            "type": "file"
+          },
+          {
+            "name": "files",
+            "in": "formData",
+            "description": "Multiple files (repeat field)",
+            "type": "file",
+            "collectionFormat": "multi"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/DocumentUploadSwagger"
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "parameters": []
+    },
+    "/documents/{id}/": {
+      "get": {
+        "operationId": "documents_read",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/Document"
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "put": {
+        "operationId": "documents_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "required": false,
+            "type": "file"
+          },
+          {
+            "name": "raw_text",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "title",
+            "in": "formData",
+            "required": true,
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          {
+            "name": "extracted_text",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "field_names",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "identifier",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "maxLength": 255,
+            "x-nullable": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/Document"
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "patch": {
+        "operationId": "documents_partial_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "required": false,
+            "type": "file"
+          },
+          {
+            "name": "raw_text",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "title",
+            "in": "formData",
+            "required": true,
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          {
+            "name": "extracted_text",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "field_names",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "x-nullable": true
+          },
+          {
+            "name": "identifier",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "maxLength": 255,
+            "x-nullable": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/Document"
+            }
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "delete": {
+        "operationId": "documents_delete",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ]
+    },
+    "/required-field-configs/": {
+      "get": {
+        "operationId": "required-field-configs_list",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/RequiredFieldConfig"
+              }
+            }
+          }
+        },
+        "tags": [
+          "required-field-configs"
+        ]
+      },
+      "post": {
+        "operationId": "required-field-configs_create",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        },
+        "tags": [
+          "required-field-configs"
+        ]
+      },
+      "parameters": []
+    },
+    "/required-field-configs/{id}/": {
+      "get": {
+        "operationId": "required-field-configs_read",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        },
+        "tags": [
+          "required-field-configs"
+        ]
+      },
+      "put": {
+        "operationId": "required-field-configs_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        },
+        "tags": [
+          "required-field-configs"
+        ]
+      },
+      "patch": {
+        "operationId": "required-field-configs_partial_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/RequiredFieldConfig"
+            }
+          }
+        },
+        "tags": [
+          "required-field-configs"
+        ]
+      },
+      "delete": {
+        "operationId": "required-field-configs_delete",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "required-field-configs"
+        ]
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ]
+    },
+    "/search/by-face/": {
+      "post": {
+        "operationId": "search_search_by_face_action",
+        "description": "Search documents by face from an image/pdf.",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "description": "Document file (image/pdf) for face search",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "search"
+        ]
+      },
+      "parameters": []
+    },
+    "/search/by-text/": {
+      "get": {
+        "operationId": "search_search_by_text_action",
+        "summary": "Search documents by text.",
+        "description": "Query params:\n    text (str): The search text",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "description": "The search text",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "consumes": [
+          "multipart/form-data",
+          "application/x-www-form-urlencoded"
+        ],
+        "tags": [
+          "search"
+        ]
+      },
+      "parameters": []
+    },
+    "/users/": {
+      "get": {
+        "operationId": "users_list",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/User"
+              }
+            }
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "operationId": "users_create",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      },
+      "parameters": []
+    },
+    "/users/{id}/": {
+      "get": {
+        "operationId": "users_read",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "operationId": "users_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      },
+      "patch": {
+        "operationId": "users_partial_update",
+        "description": "",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      },
+      "delete": {
+        "operationId": "users_delete",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "description": "A unique integer value identifying this user.",
+          "required": true,
+          "type": "integer"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "ClassificationOption": {
+      "required": [
+        "name"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "ID",
+          "type": "integer",
+          "readOnly": true
+        },
+        "name": {
+          "title": "Name",
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "title": "Description",
+          "type": "string",
+          "x-nullable": true
+        },
+        "user_id": {
+          "title": "User id",
+          "type": "integer",
+          "readOnly": true
+        }
+      }
+    },
+    "DocumentClassification": {
+      "required": [
+        "document_id",
+        "classification_option_id"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "ID",
+          "type": "integer",
+          "readOnly": true
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string",
+          "format": "date-time",
+          "readOnly": true
+        },
+        "user_id": {
+          "title": "User id",
+          "type": "integer",
+          "readOnly": true
+        },
+        "document_id": {
+          "title": "Document id",
+          "type": "integer"
+        },
+        "classification_option_id": {
+          "title": "Classification option id",
+          "type": "integer"
+        }
+      }
+    },
+    "Document": {
+      "required": [
+        "title"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "ID",
+          "type": "integer",
+          "readOnly": true
+        },
+        "file": {
+          "title": "File",
+          "type": "string",
+          "readOnly": true,
+          "format": "uri"
+        },
+        "file_url": {
+          "title": "File url",
+          "type": "string",
+          "readOnly": true
+        },
+        "raw_text": {
+          "title": "Raw text",
+          "type": "string",
+          "x-nullable": true
+        },
+        "title": {
+          "title": "Title",
+          "type": "string",
+          "maxLength": 255,
+          "minLength": 1
+        },
+        "Timestamp": {
+          "title": "Timestamp",
+          "type": "string",
+          "format": "date-time",
+          "readOnly": true
+        },
+        "file_path": {
+          "title": "File path",
+          "type": "string",
+          "readOnly": true,
+          "minLength": 1
+        },
+        "extracted_text": {
+          "title": "Extracted text",
+          "type": "object",
+          "x-nullable": true
+        },
+        "field_names": {
+          "title": "Field names",
+          "type": "object",
+          "x-nullable": true
+        },
+        "identifier": {
+          "title": "Identifier",
+          "type": "string",
+          "maxLength": 255,
+          "x-nullable": true
+        },
+        "user_id": {
+          "title": "User id",
+          "type": "integer",
+          "readOnly": true
+        }
+      }
+    },
+    "DocumentUploadSwagger": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      }
+    },
+    "RequiredFieldConfig": {
+      "required": [
+        "classification_option"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "ID",
+          "type": "integer",
+          "readOnly": true
+        },
+        "required_fields": {
+          "title": "Required fields",
+          "type": "object",
+          "x-nullable": true
+        },
+        "user_id": {
+          "title": "User id",
+          "type": "integer",
+          "readOnly": true
+        },
+        "classification_option": {
+          "title": "Classification option",
+          "type": "integer"
+        }
+      }
+    },
+    "User": {
+      "required": [
+        "password",
+        "username",
+        "email"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "ID",
+          "type": "integer",
+          "readOnly": true
+        },
+        "password": {
+          "title": "Password",
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
+        },
+        "last_login": {
+          "title": "Last login",
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        },
+        "is_superuser": {
+          "title": "Superuser status",
+          "description": "Designates that this user has all permissions without explicitly assigning them.",
+          "type": "boolean"
+        },
+        "username": {
+          "title": "Username",
+          "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+          "type": "string",
+          "pattern": "^[\\w.@+-]+$",
+          "maxLength": 150,
+          "minLength": 1
+        },
+        "first_name": {
+          "title": "First name",
+          "type": "string",
+          "maxLength": 150
+        },
+        "last_name": {
+          "title": "Last name",
+          "type": "string",
+          "maxLength": 150
+        },
+        "is_staff": {
+          "title": "Staff status",
+          "description": "Designates whether the user can log into this admin site.",
+          "type": "boolean"
+        },
+        "is_active": {
+          "title": "Active",
+          "description": "Designates whether this user should be treated as active. Unselect this instead of deleting accounts.",
+          "type": "boolean"
+        },
+        "date_joined": {
+          "title": "Date joined",
+          "type": "string",
+          "format": "date-time"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "minLength": 1
+        },
+        "groups": {
+          "description": "The groups this user belongs to. A user will get all permissions granted to each of their groups.",
+          "type": "array",
+          "items": {
+            "description": "The groups this user belongs to. A user will get all permissions granted to each of their groups.",
+            "type": "integer"
+          },
+          "uniqueItems": true
+        },
+        "user_permissions": {
+          "description": "Specific permissions for this user.",
+          "type": "array",
+          "items": {
+            "description": "Specific permissions for this user.",
+            "type": "integer"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

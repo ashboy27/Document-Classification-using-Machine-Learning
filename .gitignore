@@ -23,9 +23,7 @@ backend/media/
 /staticfiles
 
 # Secrets / environment (keep the .env.example templates)
-.env
 *.env
-.env.local
 .env.*.local
 
 # Node / frontend
@@ -41,7 +39,6 @@ yarn-error.log*
 
 # Editors / OS
 .idea/
-.vscode/*
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
@@ -61,3 +58,4 @@ paddle_separate/
 *.zip
 ocr_cache_service/llm_results/
 ocr_cache_service/ocr_results/
+config.bat

@@ -18,6 +18,43 @@ The dataset contains personal information and is not part of this repository. Fo
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    U["User (browser)"] --> FE["React frontend<br/>port 8080"]
+    FE -->|REST| API["Django REST API<br/>port 8000"]
+
+    API -->|files| OCR["PaddleOCR service"]
+    OCR -->|raw text| LLM["Groq LLM<br/>field extraction"]
+    LLM -->|structured fields| EMB["Voyage AI<br/>text embeddings"]
+    API -->|ID photos| FACE["DeepFace<br/>face embeddings"]
+
+    EMB --> CLS["HDBSCAN clustering<br/>and class matching"]
+    FACE --> DB
+    CLS --> DB[("PostgreSQL<br/>+ pgvector")]
+    API <--> DB
+
+    CACHE["ocr_cache_service<br/>pre-computed OCR and LLM results"] -.->|read first| API
+```
+
+Upload and classification flow:
+
+```mermaid
+flowchart TD
+    A["Upload documents"] --> B["OCR"]
+    B --> C["LLM field extraction"]
+    C --> D["Text and face embeddings"]
+    D --> E{"User has saved classes?"}
+    E -->|No| F["HDBSCAN finds groups"]
+    F --> G["User names and confirms groups"]
+    G --> H["Groups saved as classes"]
+    E -->|Yes| I["Compare with class centers<br/>cosine distance"]
+    I --> J{"Distance under 0.35?"}
+    J -->|Yes| K["Assign to closest class"]
+    J -->|No| L["Mark as unknown"]
+    L --> M["User reviews or creates a new class"]
+    M --> H
+```
+
 - Django REST API in `backend/`, served on port 8000.
 - React single page app in `frontend/`, served on port 8080 in development.
 - `backend/backend/agent/domain/parsing/` runs the document pipeline. `ocr_processor.py` and `ocr_service_client.py` send files to a PaddleOCR service, and `llm_classifier.py` sends the OCR text to a Groq model and gets back the extracted fields as JSON.
